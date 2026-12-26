@@ -5,16 +5,23 @@ They are not a production API for the public GitHub Pages site.
 
 ## Pantheon and Crypto.com Ops Hub
 
-The separate Crypto.com Ops Hub is in `ops_hub/`. To run both applications
-through one server, install the root requirements and run:
+The **OPS HUB** page connects to the existing Crypto.com Ops Hub on this
+computer at `http://127.0.0.1:5080/`. Keep the hub running as usual, then open
+`ops-hub.html` from the Pantheon site. This address refers to the computer
+running the browser; it does not connect other devices to this computer.
+If the browser blocks the embedded dashboard, use the page's direct link.
+
+The separate Crypto.com Ops Hub is also in `ops_hub/`. To run both applications
+through one server instead, install the root requirements and run:
 
 ```powershell
 python integrated_server.py
 ```
 
-Open the Pantheon site at `http://127.0.0.1:5000/` and select **OPS HUB**, or
-visit `http://127.0.0.1:5000/ops/`. The Ops Hub keeps its own API under
-`/ops/api/`. The original `server.py` still runs Pantheon without the Ops Hub.
+Open the Pantheon site at `http://127.0.0.1:5000/`, then visit
+`http://127.0.0.1:5000/ops/` for the integrated dashboard. The Ops Hub keeps
+its own API under `/ops/api/`. The original `server.py` still runs Pantheon
+without the integrated Ops Hub.
 `HOST` and `PORT` configure the integrated server's listening address and port.
 GitHub Pages serves static files only; an online `/ops/` requires the integrated
 Python service on a suitable host.

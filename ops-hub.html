@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#060913">
+    <title>PANTHEON STUDIOS // OPS HUB</title>
+    <link rel="stylesheet" href="css/command-center.css">
+    <style>
+        .ops-header {
+            padding: 1.5rem 0;
+        }
+        .ops-header h1 {
+            color: var(--db-ki);
+            margin: 0 0 0.75rem;
+        }
+        .ops-header p {
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+        .ops-header a {
+            color: var(--db-cyan);
+        }
+        .ops-frame {
+            display: block;
+            width: 100%;
+            height: 85vh;
+            min-height: 600px;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            background: var(--bg-void);
+        }
+    </style>
+</head>
+<body>
+    <div class="command-center">
+        <header class="site-header">
+            <a class="brand" href="index.html">
+                <span class="brand-mark" aria-hidden="true">P</span>
+                <span>PANTHEON<span class="brand-divider"> //</span> STUDIOS</span>
+            </a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="command-center.html">COMMAND CENTER</a>
+                <a href="index.html">SHOW HUB</a>
+                <a href="community.html">COMMUNITY</a>
+                <a class="active" href="ops-hub.html" aria-current="page">OPS HUB</a>
+                <a href="login.html">CREATOR LOGIN</a>
+            </nav>
+        </header>
+        <main>
+            <section class="ops-header">
+                <h1>CRYPTO.COM OPS HUB</h1>
+                <p>This page connects to the Ops Hub running on this computer.</p>
+                <p>If the dashboard does not appear, make sure the hub is running
+                    and <a href="http://127.0.0.1:5080/" target="_blank" rel="noopener noreferrer">open it directly</a>.
+                </p>
+            </section>
+            <iframe class="ops-frame" src="http://127.0.0.1:5080/" title="Crypto.com Ops Hub dashboard"></iframe>
+        </main>
+    </div>
+</body>
+</html>
