@@ -48,6 +48,7 @@ PRIVATE_DIRECTORIES = {
     "lore",
     "modules",
     "node_modules",
+    "ops_hub",
     "policies",
     "staged_updates",
 }

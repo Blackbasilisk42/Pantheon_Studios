@@ -3,6 +3,29 @@
 The social metrics backend and content webmaster are local development tools.
 They are not a production API for the public GitHub Pages site.
 
+## Pantheon and Crypto.com Ops Hub
+
+The separate Crypto.com Ops Hub is in `ops_hub/`. To run both applications
+through one server, install the root requirements and run:
+
+```powershell
+python integrated_server.py
+```
+
+Open the Pantheon site at `http://127.0.0.1:5000/` and select **OPS HUB**, or
+visit `http://127.0.0.1:5000/ops/`. The Ops Hub keeps its own API under
+`/ops/api/`. The original `server.py` still runs Pantheon without the Ops Hub.
+`HOST` and `PORT` configure the integrated server's listening address and port.
+GitHub Pages serves static files only; an online `/ops/` requires the integrated
+Python service on a suitable host.
+
+The copied Ops Hub has its own ignored configuration and database, including a
+point-in-time copy of the original database. The original workspace and its
+snapshot history remain unchanged; later database changes do not synchronize
+between the two copies. Do not run both copies as trading operators at the same
+time. The existing live-trading safeguards remain disabled; see
+`ops_hub/README.md` before enabling live trading.
+
 ## Local server and metrics
 
 1. Create and activate the root virtual environment:

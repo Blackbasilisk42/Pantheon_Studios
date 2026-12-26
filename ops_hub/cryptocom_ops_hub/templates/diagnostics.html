@@ -1,0 +1,2684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crypto.com Ops Hub // Command HUD</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --void: #05080d;
+      --glass: rgba(11, 18, 28, .86);
+      --glass-2: rgba(15, 25, 38, .92);
+      --line: rgba(0, 229, 255, .22);
+      --cyan: #00e5ff;
+      --violet: #d946ef;
+      --emerald: #00f59b;
+      --amber: #ffb020;
+      --crimson: #ff3355;
+      --text: #d9f8ff;
+      --muted: #78909c;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      --display: "Segoe UI", "Arial Narrow", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--void); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--mono);
+      background:
+        radial-gradient(circle at 72% 12%, rgba(217,70,239,.09), transparent 28%),
+        radial-gradient(circle at 22% 72%, rgba(0,229,255,.08), transparent 34%),
+        linear-gradient(rgba(0,229,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,.025) 1px, transparent 1px),
+        var(--void);
+      background-size: auto, auto, 32px 32px, 32px 32px, auto;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255,255,255,.012) 0,
+        rgba(255,255,255,.012) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      opacity: .35;
+      z-index: 20;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 1px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      position: relative;
+      width: min(1580px, calc(100% - 32px));
+      margin: 16px auto 40px;
+    }
+
+    .hud-panel {
+      position: relative;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+      clip-path: polygon(
+        14px 0, calc(100% - 14px) 0,
+        100% 14px, 100% calc(100% - 14px),
+        calc(100% - 14px) 100%, 14px 100%,
+        0 calc(100% - 14px), 0 14px
+      );
+      box-shadow: inset 0 0 32px rgba(0,229,255,.025);
+    }
+
+    .hud-panel::before,
+    .hud-panel::after {
+      content: "";
+      position: absolute;
+      width: 28px;
+      height: 1px;
+      background: var(--cyan);
+      box-shadow: 0 0 9px var(--cyan);
+      opacity: .75;
+    }
+    .hud-panel::before { top: 7px; left: 20px; }
+    .hud-panel::after { right: 20px; bottom: 7px; }
+
+    .repositionable {
+      cursor: grab;
+    }
+    .repositionable.layout-positioned {
+      z-index: 11;
+      margin: 0;
+      max-width: 100%;
+    }
+    .repositionable.layout-dragging {
+      cursor: grabbing;
+      z-index: 1000;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .72), 0 0 22px rgba(0, 229, 255, .18);
+      user-select: none;
+      touch-action: none;
+    }
+    .repositionable.layout-dragging .panel-head,
+    .repositionable.layout-dragging .hud-button,
+    .repositionable.layout-dragging input,
+    .repositionable.layout-dragging select {
+      cursor: grabbing;
+    }
+
+    .command-strip {
+      min-height: 92px;
+      display: grid;
+      grid-template-columns: minmax(250px, 1.2fr) auto auto auto auto;
+      gap: 18px;
+      align-items: center;
+      padding: 16px 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 48px;
+      height: 48px;
+      position: relative;
+      border: 1px solid var(--cyan);
+      transform: rotate(45deg);
+      box-shadow: 0 0 18px rgba(0,229,255,.25), inset 0 0 12px rgba(0,229,255,.12);
+    }
+    .brand-mark::before {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border: 2px solid var(--violet);
+      border-top-color: transparent;
+      border-radius: 50%;
+    }
+    .brand-text { min-width: 0; }
+    .eyebrow {
+      color: var(--cyan);
+      font-size: 10px;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 3px 0 0;
+      font-family: var(--display);
+      font-size: clamp(20px, 2.3vw, 32px);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .status-cluster {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .badge {
+      border: 1px solid rgba(0,229,255,.35);
+      color: var(--cyan);
+      background: rgba(0,229,255,.055);
+      padding: 7px 10px;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge.emerald { color: var(--emerald); border-color: rgba(0,245,155,.4); }
+    .badge.amber { color: var(--amber); border-color: rgba(255,176,32,.45); }
+    .badge.crimson { color: var(--crimson); border-color: rgba(255,51,85,.55); }
+
+    .core {
+      position: relative;
+      width: 66px;
+      height: 66px;
+      display: grid;
+      place-items: center;
+    }
+    .core-ring {
+      position: absolute;
+      inset: 4px;
+      border: 1px solid var(--cyan);
+      border-radius: 50%;
+      border-left-color: transparent;
+      border-bottom-color: rgba(217,70,239,.45);
+      animation: spin 5s linear infinite;
+      box-shadow: 0 0 14px rgba(0,229,255,.25);
+    }
+    .core-ring::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px dashed var(--violet);
+      border-radius: 50%;
+      animation: spin 3s linear infinite reverse;
+    }
+    .core-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--cyan);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .core.live .core-ring { border-color: var(--violet); border-left-color: transparent; }
+    .core.armed .core-ring { border-color: var(--emerald); border-left-color: transparent; }
+    .core.tripped .core-ring { border-color: var(--crimson); border-left-color: transparent; animation-duration: .8s; }
+    .core.tripped .core-dot { background: var(--crimson); box-shadow: 0 0 14px var(--crimson); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { opacity: .35; transform: scale(.72); } }
+
+    .refresh-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .hud-button {
+      min-height: 36px;
+      padding: 8px 12px;
+      color: var(--text);
+      background: rgba(0,229,255,.055);
+      border: 1px solid rgba(0,229,255,.35);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      font-size: 11px;
+    }
+    .hud-button:hover { background: rgba(0,229,255,.14); border-color: var(--cyan); }
+    .hud-button.active { color: var(--emerald); border-color: rgba(0,245,155,.55); }
+    .hud-button.danger {
+      color: var(--crimson);
+      border-color: rgba(255,51,85,.55);
+      background: rgba(255,51,85,.07);
+    }
+    .hud-button.danger:hover { background: rgba(255,51,85,.16); }
+
+    .coordinate {
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      margin-top: 14px;
+      background: rgba(0,229,255,.12);
+      border: 1px solid rgba(0,229,255,.15);
+    }
+    .kpi {
+      min-height: 98px;
+      padding: 15px 18px;
+      background: var(--glass-2);
+      position: relative;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .kpi-value {
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(20px, 2.2vw, 31px);
+      line-height: 1;
+      color: var(--cyan);
+      text-shadow: 0 0 12px rgba(0,229,255,.22);
+    }
+    .kpi-value.good { color: var(--emerald); }
+    .kpi-value.warn { color: var(--amber); }
+    .kpi-value.bad { color: var(--crimson); }
+    .kpi-sub {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, .72fr) minmax(0, 1.28fr);
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .side-stack, .deck-stack { display: grid; gap: 14px; align-content: start; }
+    .panel { padding: 18px; }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(0,229,255,.14);
+    }
+    .panel-title {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 14px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .panel-title::before {
+      content: "//";
+      color: var(--violet);
+      margin-right: 8px;
+    }
+
+    .ticket-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 11px;
+    }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    label {
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    input, select {
+      width: 100%;
+      min-height: 39px;
+      padding: 9px 10px;
+      color: var(--text);
+      background: rgba(2,7,12,.8);
+      border: 1px solid rgba(0,229,255,.22);
+      border-radius: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    input::placeholder { color: #51636d; }
+    .ticket-submit {
+      width: 100%;
+      margin-top: 14px;
+      color: var(--void);
+      background: var(--cyan);
+      border: 1px solid var(--cyan);
+      font-weight: 800;
+      box-shadow: 0 0 18px rgba(0,229,255,.18);
+    }
+    .ticket-submit:hover { background: #61efff; }
+
+    .readiness-grid, .strategy-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .readiness-row {
+      padding: 10px;
+      border: 1px solid rgba(0,229,255,.14);
+      background: rgba(2,7,12,.55);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .readiness-row strong {
+      color: var(--amber);
+      font-variant-numeric: tabular-nums;
+    }
+    .readiness-row strong.good { color: var(--emerald); }
+    .readiness-row strong.bad { color: var(--crimson); }
+    .strategy-grid .field.full { grid-column: 1 / -1; }
+    .strategy-running {
+      color: var(--emerald);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      font-size: 10px;
+    }
+    .aggressiveness {
+      height: 12px;
+      margin: 14px 0 10px;
+      background: rgba(0,229,255,.08);
+      border: 1px solid rgba(0,229,255,.18);
+      overflow: hidden;
+    }
+    .aggressiveness > span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--emerald), var(--amber), var(--crimson));
+      box-shadow: 0 0 16px rgba(255,176,32,.35);
+      transition: width .35s ease;
+    }
+    .stream-filter {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .print-line {
+      display: grid;
+      grid-template-columns: 70px 82px 1fr;
+      gap: 8px;
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(0,229,255,.08);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .print-line .sev { color: var(--cyan); text-transform: uppercase; }
+    .print-line .sev.error { color: var(--crimson); }
+    .print-line .sev.warning { color: var(--amber); }
+    .print-details { grid-column: 1 / -1; white-space: pre-wrap; }
+    .active-task {
+      padding: 12px;
+      margin-bottom: 10px;
+      border-left: 2px solid var(--emerald);
+      background: rgba(0,245,155,.055);
+      font-size: 11px;
+      overflow-wrap: anywhere;
+    }
+    .active-task .task-stage {
+      color: var(--emerald);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .live-log {
+      max-height: 320px;
+      overflow: auto;
+      display: grid;
+      gap: 6px;
+    }
+    #liveSystemMonitor .live-log {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #liveSystemMonitor .live-log > * {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .live-event {
+      padding: 8px 10px;
+      border-left: 1px solid var(--cyan);
+      background: rgba(2,7,12,.55);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .live-event.failed { border-left-color: var(--crimson); }
+    .live-event.complete { border-left-color: var(--emerald); }
+    .vault-banner {
+      margin-top: 14px;
+      padding: 18px;
+      border: 1px solid rgba(217,70,239,.45);
+      background:
+        linear-gradient(90deg, rgba(217,70,239,.13), rgba(0,229,255,.05)),
+        var(--glass);
+      box-shadow: 0 0 28px rgba(217,70,239,.12);
+    }
+    .vault-total {
+      font-size: clamp(26px, 3vw, 42px);
+      color: var(--violet);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 18px rgba(217,70,239,.35);
+    }
+    .vault-milestone {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid rgba(217,70,239,.22);
+      background: rgba(2,7,12,.58);
+      margin-top: 8px;
+      font-size: 11px;
+    }
+    .vault-milestone .amount {
+      color: var(--amber);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid rgba(0,229,255,.12);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(0,229,255,.09);
+      white-space: nowrap;
+    }
+    th {
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      background: rgba(0,229,255,.035);
+    }
+    td.numeric { text-align: right; }
+    tr:last-child td { border-bottom: 0; }
+    .empty { color: var(--muted); text-align: center; padding: 24px; }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab {
+      padding: 8px 12px;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      text-transform: uppercase;
+      letter-spacing: .11em;
+      font-size: 10px;
+    }
+    .tab.active {
+      color: var(--cyan);
+      border-color: rgba(0,229,255,.3);
+      background: rgba(0,229,255,.055);
+    }
+    .stream {
+      max-height: 300px;
+      overflow: auto;
+      display: grid;
+      gap: 8px;
+    }
+    .event {
+      padding: 11px 12px;
+      border-left: 2px solid var(--cyan);
+      background: rgba(2,7,12,.56);
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+      align-items: start;
+      font-size: 11px;
+    }
+    .event.warn { border-left-color: var(--amber); }
+    .event.error { border-left-color: var(--crimson); }
+    .event-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .event-action { color: var(--text); overflow-wrap: anywhere; }
+    .event-severity { color: var(--cyan); text-transform: uppercase; }
+
+    .insights-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .insights-column { min-width: 0; }
+    .insights-column h3 { margin: 0; color: var(--cyan); font-size: 13px; }
+    .insights-column .kpi-sub { font-size: 11px; line-height: 1.5; }
+    .insight-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+      max-height: 480px;
+      overflow: auto;
+      align-content: start;
+    }
+    .insight-card {
+      background: rgba(2,7,12,.56);
+      border-left: 2px solid var(--cyan);
+      overflow-wrap: anywhere;
+      font-size: 12px;
+    }
+    .insight-card summary {
+      cursor: pointer;
+      padding: 11px;
+      line-height: 1.5;
+    }
+    .insight-card summary:focus-visible {
+      outline: 1px solid var(--cyan);
+      outline-offset: -2px;
+    }
+    .insight-card[open] summary { border-bottom: 1px solid var(--line); }
+    .insight-details { padding: 10px 12px; line-height: 1.6; }
+    .insight-details p { margin: 0 0 8px; }
+    .insight-details ul { margin: 6px 0 10px; padding-left: 20px; }
+    .insight-meta { color: var(--muted); }
+    .insight-warning { color: var(--amber); }
+
+    .operator-dock {
+      position: sticky;
+      bottom: 12px;
+      z-index: 1100;
+      margin-top: 14px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(6, auto) 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      background: rgba(5,8,13,.94);
+      box-shadow: 0 -12px 36px rgba(0,0,0,.45);
+    }
+    .operator-dock .reason-field { min-width: 220px; }
+    .operator-dock input { min-height: 36px; }
+
+    details.raw-drawer {
+      margin-top: 14px;
+      border-top: 1px solid rgba(0,229,255,.12);
+      padding-top: 10px;
+    }
+    details.raw-drawer summary {
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 9px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    details.raw-drawer[open] summary { color: var(--cyan); }
+    pre {
+      max-height: 220px;
+      margin: 10px 0 0;
+      padding: 12px;
+      overflow: auto;
+      color: #91a9b2;
+      background: rgba(0,0,0,.3);
+      border-left: 1px solid var(--cyan);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      top: 18px;
+      z-index: 30;
+      max-width: 420px;
+      padding: 12px 14px;
+      color: var(--text);
+      background: rgba(5,8,13,.96);
+      border: 1px solid var(--cyan);
+      transform: translateY(-140%);
+      transition: transform .25s ease;
+      font-size: 11px;
+      overflow-wrap: anywhere;
+    }
+    .toast.show { transform: translateY(0); }
+    .toast.error { border-color: var(--crimson); color: #ffd8df; }
+
+    .tick-line {
+      display: inline-block;
+      width: 24px;
+      height: 1px;
+      margin: 0 7px;
+      background: var(--cyan);
+      vertical-align: middle;
+      opacity: .5;
+    }
+
+    @media (max-width: 1050px) {
+      .command-strip { grid-template-columns: 1fr auto auto; }
+      .status-cluster { grid-column: 1 / -1; justify-content: flex-start; }
+      .kpi-strip { grid-template-columns: 1fr 1fr; }
+      .main-grid { grid-template-columns: 1fr; }
+      .insights-grid { grid-template-columns: 1fr; }
+      .operator-dock { grid-template-columns: repeat(3, 1fr); }
+      .operator-dock .reason-field { grid-column: 1 / -1; }
+    }
+    @media (max-width: 620px) {
+      .shell { width: calc(100% - 16px); margin-top: 8px; }
+      .command-strip { grid-template-columns: 1fr auto; padding: 14px; }
+      .refresh-controls { grid-column: 1 / -1; }
+      .kpi-strip { grid-template-columns: 1fr; }
+      .ticket-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .operator-dock { grid-template-columns: 1fr 1fr; }
+      .operator-dock .reason-field { grid-column: 1 / -1; }
+      h1 { white-space: normal; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="command-strip hud-panel">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-text">
+          <div class="eyebrow">Crypto.com // Local command node</div>
+          <h1>Ops Hub</h1>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <span class="badge">127.0.0.1 // Local lock</span>
+        <span class="badge" id="modeBadge">MODE // UNKNOWN</span>
+        <span class="badge" id="armedBadge">PAPER // STANDBY</span>
+        <span class="badge" id="readinessBadge">LIVE // LOCKED</span>
+        <span class="badge amber">LIVE RISK LIMITS DISABLED</span>
+        <span class="badge" id="authBadge">AUTH // LOCAL</span>
+      </div>
+
+      <div class="core" id="coreIndicator" aria-label="System core status">
+        <div class="core-ring"></div>
+        <div class="core-dot"></div>
+      </div>
+
+      <div class="refresh-controls">
+        <button class="hud-button" id="manualRefresh">Manual sync</button>
+        <button class="hud-button active" id="autoRefresh">Auto // On</button>
+        <button class="hud-button" id="layoutReset">Reset layout</button>
+        <button class="hud-button" id="remoteLogin">Remote login</button>
+      </div>
+
+      <div class="coordinate">
+        NODE 01<span class="tick-line"></span>UTC
+        <span id="clock">--:--:--</span>
+      </div>
+    </header>
+
+    <section class="vault-banner hud-panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Profit Vault / Reinvestment Approvals</h2>
+        <span class="coordinate">LIVE ORDERS MAY SPEND VAULTED FUNDS</span>
+      </div>
+      <div class="vault-total" id="vaultLocked">0.00</div>
+      <div class="kpi-sub" id="vaultSummary">No vaulted profit.</div>
+      <div id="vaultMilestones"></div>
+      <details class="raw-drawer">
+        <summary>Raw vault payload</summary>
+        <pre id="vaultRaw">{}</pre>
+      </details>
+    </section>
+
+    <section class="vault-banner hud-panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Funds &amp; Deposits</h2>
+        <span class="coordinate">READ-ONLY // WITHDRAWALS HARD-LOCKED</span>
+      </div>
+      <div class="kpi-strip" style="margin-top:0">
+        <article class="kpi">
+          <div class="kpi-label">Total account equity</div>
+          <div class="kpi-value" id="fundEquity">--</div>
+          <div class="kpi-sub">All assets valued in USD</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Available / idle cash</div>
+          <div class="kpi-value" id="fundIdle">--</div>
+          <div class="kpi-sub">Vault excluded</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Locked in open orders</div>
+          <div class="kpi-value" id="fundOrders">--</div>
+          <div class="kpi-sub">Capital committed</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Allocated in positions</div>
+          <div class="kpi-value" id="fundPositions">--</div>
+          <div class="kpi-sub">Active position value</div>
+        </article>
+      </div>
+      <div class="kpi-sub" id="fundVault">
+        Locked Profit Vault: --
+      </div>
+      <div class="badge crimson" style="margin-top:12px">
+        Withdrawals Disabled (API &amp; Hub Hard-Locked)
+      </div>
+      <div class="ticket-grid" style="margin-top:14px">
+        <div class="field">
+          <label for="depositCurrency">Currency</label>
+          <input id="depositCurrency" value="BTC" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="depositNetwork">Network</label>
+          <input id="depositNetwork" value="BTC" autocomplete="off">
+        </div>
+      </div>
+      <button class="hud-button" id="loadDeposit">Load deposit helper</button>
+      <div class="kpi-sub" id="depositAddress">No deposit address loaded.</div>
+      <div class="kpi-sub" id="depositMemo"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="hud-button" id="copyDeposit">Copy address</button>
+        <button class="hud-button" id="showDepositQr">Local QR preview</button>
+      </div>
+      <canvas id="depositQr" width="180" height="180" hidden></canvas>
+      <div class="table-wrap" style="margin-top:14px">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset</th><th>Network</th><th>Amount</th>
+              <th>Status</th><th>Timestamp</th><th>Txid</th>
+            </tr>
+          </thead>
+          <tbody id="depositHistoryTable">
+            <tr><td class="empty" colspan="6">No deposit history</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="raw-drawer">
+        <summary>Raw funds payload</summary>
+        <pre id="fundsRaw">{}</pre>
+      </details>
+    </section>
+
+    <section class="vault-banner hud-panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Execution mode gate</h2>
+        <span class="coordinate" id="modeControlStatus">MODE // CHECKING</span>
+      </div>
+      <div class="kpi-sub" id="modeControlSummary">
+        Observe mode blocks every order mutation.
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="hud-button" id="activateLive">Activate live trading</button>
+        <button class="hud-button danger" id="dropObserve">Drop back to observe only</button>
+      </div>
+      <details class="raw-drawer">
+        <summary>Raw mode/readiness payload</summary>
+        <pre id="modeControlRaw">{}</pre>
+      </details>
+    </section>
+
+    <section class="vault-banner hud-panel" aria-label="Trade and research insights">
+      <div class="panel-head">
+        <h2 class="panel-title">Trade &amp; Research Insights</h2>
+        <span class="coordinate">REFRESHES EVERY 5 SECONDS</span>
+      </div>
+      <div class="kpi-sub" id="insightsStatus" role="status">Waiting for recorded evaluations and research.</div>
+      <div class="insights-grid" style="margin-top:14px">
+        <div class="insights-column">
+          <h3>Trade evaluations <span class="coordinate" id="decisionCount">0 PAIRS</span></h3>
+          <div class="kpi-sub">Latest signal per pair among the 100 most recent evaluations. A signal is not necessarily an order.</div>
+          <div class="kpi-sub" id="insightStrategyStatus">Waiting for strategy status.</div>
+          <div class="insight-list" id="decisionStream"><div class="empty">No evaluations recorded yet.</div></div>
+          <details class="raw-drawer">
+            <summary>Raw decision payload</summary>
+            <pre id="decisionRaw">{}</pre>
+          </details>
+        </div>
+        <div class="insights-column">
+          <h3>Research sources <span class="coordinate" id="researchFreshCount">0 FRESH</span></h3>
+          <div class="kpi-sub" id="researchSummary">Waiting for research worker.</div>
+          <div class="kpi-sub" id="researchActive">Waiting for live research activity.</div>
+          <div class="insight-list" id="researchStream"><div class="empty">No research recorded yet.</div></div>
+          <details class="raw-drawer">
+            <summary>Raw research payload</summary>
+            <pre id="researchRaw">{}</pre>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpi-strip" aria-label="Key telemetry">
+      <article class="kpi">
+        <div class="kpi-label">Equity / balances</div>
+        <div class="kpi-value" id="equityValue">--.--</div>
+        <div class="kpi-sub" id="equitySub">Awaiting state telemetry</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">Open orders</div>
+        <div class="kpi-value" id="ordersValue">--</div>
+        <div class="kpi-sub" id="ordersSub">Local OMS queue</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">Drift status</div>
+        <div class="kpi-value" id="driftValue">--</div>
+        <div class="kpi-sub" id="driftSub">Reconciliation pending</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">Risk gate</div>
+        <div class="kpi-value" id="riskValue">--</div>
+        <div class="kpi-sub" id="riskSub">Evaluating safety state</div>
+      </article>
+    </section>
+
+    <div class="main-grid">
+      <div class="side-stack">
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Paper order ticket</h2>
+            <span class="coordinate">OMS // 01</span>
+          </div>
+          <form id="orderForm">
+            <div class="ticket-grid">
+              <div class="field full">
+                <label for="pair">Instrument pair</label>
+                <input id="pair" value="BTC_USD" autocomplete="off" required>
+              </div>
+              <div class="field">
+                <label for="side">Side</label>
+                <select id="side">
+                  <option value="buy">BUY</option>
+                  <option value="sell">SELL</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="orderType">Order type</label>
+                <select id="orderType">
+                  <option value="market">MARKET</option>
+                  <option value="limit">LIMIT</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="qty">Quantity</label>
+                <input id="qty" value="0.001" inputmode="decimal" required>
+              </div>
+              <div class="field">
+                <label for="limitPrice">Limit price</label>
+                <input id="limitPrice" inputmode="decimal" placeholder="Market">
+              </div>
+              <div class="field full">
+                <label for="idempotencyKey">Idempotency key</label>
+                <input id="idempotencyKey" placeholder="Unique retry key" required>
+              </div>
+            </div>
+            <button class="hud-button ticket-submit" type="submit">Transmit order</button>
+          </form>
+          <details class="raw-drawer">
+            <summary>Raw order response</summary>
+            <pre id="orderRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Real-Time Monitor</h2>
+            <span class="coordinate" id="liveActivityCount">0 EVENTS</span>
+          </div>
+          <div class="active-task" id="activeTask">
+            No active worker task.
+          </div>
+          <div class="live-log" id="liveActivityLog">
+            <div class="empty">Waiting for live activity</div>
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw live activity payload</summary>
+            <pre id="liveActivityRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel" id="liveSystemMonitor">
+          <div class="panel-head">
+            <h2 class="panel-title">LIVE SYSTEM &amp; RESEARCH MONITOR</h2>
+            <span class="coordinate" id="liveSystemUpdated">SYNC // --</span>
+          </div>
+          <div class="active-task" id="liveSystemHeartbeat">
+            Waiting for system heartbeat.
+          </div>
+          <div class="live-log">
+            <div id="liveResearchStatus">Research: awaiting status</div>
+            <div id="liveSecurityStatus">Security: awaiting status</div>
+            <div id="liveDiagnosticsStatus">Diagnostics: awaiting status</div>
+            <div id="liveRepairsStatus">Self-repair: awaiting status</div>
+          </div>
+          <div class="kpi-sub">LAST REPORTED ACTIVE WORK</div>
+          <div class="live-log" id="liveSystemActive">Awaiting activity.</div>
+          <div class="kpi-sub">SOURCES AND FRESHNESS</div>
+          <div class="live-log" id="liveSystemSources">Awaiting sources.</div>
+          <div class="kpi-sub">RECENT SYSTEM EVENTS // newest first</div>
+          <div class="live-log" id="liveSystemEvents" aria-live="polite">
+            Waiting for recorded events.
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw live system monitor payload</summary>
+            <pre id="liveSystemRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Aggressiveness autobalancer</h2>
+            <span class="coordinate" id="aggressionScore">0.000 // FLOOR</span>
+          </div>
+          <div class="aggressiveness"><span id="aggressionBar"></span></div>
+          <div class="kpi-sub" id="aggressionSummary">Conservative floor active.</div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="hud-button" id="lockConservative">Lock conservative</button>
+            <button class="hud-button danger" id="resetAutobalance">Reset to floor</button>
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw autobalancer payload</summary>
+            <pre id="autobalanceRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Live printout streams</h2>
+            <span class="coordinate">SQLITE // 4 CHANNELS</span>
+          </div>
+          <div class="stream-filter">
+            <input id="streamSource" placeholder="Source filter">
+            <input id="streamSeverity" placeholder="Severity filter">
+            <button class="hud-button" id="streamRefresh">Apply</button>
+          </div>
+          <div class="tabs">
+            <button class="tab stream-tab active" data-stream="researching">Researching</button>
+            <button class="tab stream-tab" data-stream="findings">Findings</button>
+            <button class="tab stream-tab" data-stream="application">Application</button>
+            <button class="tab stream-tab" data-stream="diagnostics">Diagnostics</button>
+          </div>
+          <div class="stream" id="printoutStream"></div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="hud-button" id="pauseStream">Pause channel</button>
+            <button class="hud-button" id="resumeStream">Resume channel</button>
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw stream payload</summary>
+            <pre id="streamRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Credential / connection readiness</h2>
+            <span class="coordinate">LIVE GATE // 01</span>
+          </div>
+          <div class="readiness-grid">
+            <div class="readiness-row">
+              <span>API keys loaded</span>
+              <strong id="keysStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>API connected</span>
+              <strong id="apiStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Authenticated read</span>
+              <strong id="readAccessStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Read-only key</span>
+              <strong id="readOnlyStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Trade permission</span>
+              <strong id="tradePermissionStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Exchange clock</span>
+              <strong id="exchangeClockStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Endpoint verified</span>
+              <strong id="endpointVerifiedStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Handshake</span>
+              <strong id="handshakeStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Reconciliation clean</span>
+              <strong id="reconReadyStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Fresh research</span>
+              <strong id="freshResearchStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Max notional cap</span>
+              <strong id="maxNotionalStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Hard risk caps</span>
+              <strong id="hardCapsStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Live activation available</span>
+              <strong id="activationReadyStatus">--</strong>
+            </div>
+            <div class="readiness-row">
+              <span>Live routing</span>
+              <strong id="liveArmedStatus">--</strong>
+            </div>
+          </div>
+          <div class="kpi-sub" id="readinessExplanation" role="status">
+            Waiting for readiness checks.
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw readiness payload</summary>
+            <pre id="readinessRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Adaptive weights</h2>
+            <span class="coordinate">WALK-FORWARD // CAPPED</span>
+          </div>
+          <div class="kpi-sub" id="adaptiveSummary">No walk-forward evaluation.</div>
+          <button class="hud-button" id="runWalkForward">Run walk-forward</button>
+          <details class="raw-drawer">
+            <summary>Raw adaptive payload</summary>
+            <pre id="adaptiveRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Deterministic strategy loop</h2>
+            <span class="strategy-running" id="strategyStatus">STOPPED</span>
+          </div>
+          <div class="strategy-grid">
+            <div class="field full">
+              <label for="strategyPair">Instrument pair</label>
+              <input id="strategyPair" value="BTC_USD">
+            </div>
+            <div class="field">
+              <label for="strategyQty">Quantity</label>
+              <input id="strategyQty" value="0.001" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="strategyInterval">Interval (seconds)</label>
+              <input id="strategyInterval" value="60" inputmode="decimal">
+            </div>
+            <div class="field full">
+              <label for="strategyThreshold">Midpoint threshold (bps)</label>
+              <input id="strategyThreshold" value="50" inputmode="decimal">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="hud-button" id="startStrategy">Start loop</button>
+            <button class="hud-button danger" id="stopStrategy">Stop loop</button>
+          </div>
+          <div class="kpi-sub" id="strategySummary">Loop is stopped.</div>
+          <details class="raw-drawer">
+            <summary>Raw strategy status</summary>
+            <pre id="strategyRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Reconciliation</h2>
+            <span class="coordinate" id="reconTime">NO CHECK</span>
+          </div>
+          <div class="kpi-sub" id="reconSummary">Run a reconciliation check to verify drift.</div>
+          <details class="raw-drawer">
+            <summary>Raw reconciliation payload</summary>
+            <pre id="reconRaw">{}</pre>
+          </details>
+        </section>
+      </div>
+
+      <div class="deck-stack">
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Positions / balances</h2>
+            <span class="coordinate">LEDGER // LIVE VIEW</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Asset</th><th>Available</th><th>Held</th><th>Last reconciled</th></tr>
+              </thead>
+              <tbody id="balancesTable">
+                <tr><td class="empty" colspan="4">Awaiting balance telemetry</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap" style="margin-top:12px">
+            <table>
+              <thead>
+                <tr><th>Pair</th><th>Asset</th><th>Quantity</th><th>Unrealized PnL</th></tr>
+              </thead>
+              <tbody id="positionsTable">
+                <tr><td class="empty" colspan="4">Awaiting position telemetry</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw state payload</summary>
+            <pre id="stateRaw">{}</pre>
+          </details>
+        </section>
+
+        <section class="panel hud-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Activity stream</h2>
+            <span class="coordinate" id="logCount">0 EVENTS</span>
+          </div>
+          <div class="tabs">
+            <button class="tab active" data-tab="audit">Audit Log</button>
+            <button class="tab" data-tab="risk">Risk Events</button>
+          </div>
+          <div class="stream" id="activityStream">
+            <div class="empty">Awaiting activity telemetry</div>
+          </div>
+          <details class="raw-drawer">
+            <summary>Raw logs payload</summary>
+            <pre id="logsRaw">{}</pre>
+          </details>
+        </section>
+      </div>
+    </div>
+
+    <section class="operator-dock hud-panel" aria-label="Operator controls">
+      <button class="hud-button" id="armPaper">Arm paper</button>
+      <button class="hud-button" id="disarmPaper">Disarm paper</button>
+      <button class="hud-button" id="snapshot">Snapshot</button>
+      <button class="hud-button" id="runRecon">Run recon</button>
+      <button class="hud-button" id="cancelAll">Cancel all open orders</button>
+      <button class="hud-button danger" id="flatten">Emergency flatten</button>
+      <button class="hud-button" id="runWalk">Run walk-forward</button>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const state = {
+      health: {},
+      state: {},
+      recon: {},
+      logs: {},
+      readiness: {},
+      strategy: {},
+      research: {},
+      decisions: {},
+      adaptive: {},
+      vault: {},
+      autobalance: {},
+      funds: {},
+      auth: {},
+      stream: {},
+      liveActivity: {},
+      liveSystem: {},
+      activeStream: "researching",
+      reconnectDelay: 2000,
+      reconnectTimer: null,
+      activeTab: "audit",
+      auto: true,
+      timer: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const text = (id, value) => { $(id).textContent = value; };
+    const pretty = (value) => JSON.stringify(value, null, 2);
+
+    function setRaw(id, payload) {
+      $(id).textContent = pretty(payload);
+    }
+
+    function toast(message, isError = false) {
+      const node = $("toast");
+      node.textContent = message;
+      node.className = `toast show${isError ? " error" : ""}`;
+      clearTimeout(node._timer);
+      node._timer = setTimeout(() => node.className = "toast", 8000);
+    }
+
+    const appRoot = {{ request.script_root|tojson }};
+
+    async function api(path, options = {}) {
+      const headers = Object.assign({}, options.headers || {});
+      if (
+        state.auth.csrf_token
+        && options.method
+        && options.method.toUpperCase() !== "GET"
+      ) {
+        headers["X-CSRF-Token"] = state.auth.csrf_token;
+      }
+      options.headers = headers;
+      const response = await fetch(`${appRoot}${path}`, options);
+      let payload;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = {status: "error", message: "Invalid JSON response"};
+      }
+      if (!response.ok) {
+        throw new Error(payload.message || `HTTP ${response.status}`);
+      }
+      return payload;
+    }
+
+    function scheduleReconnect() {
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = setTimeout(
+        ping,
+        state.reconnectDelay
+      );
+      state.reconnectDelay = Math.min(
+        state.reconnectDelay * 2,
+        30000
+      );
+    }
+
+    async function ping() {
+      try {
+        const response = await fetch(`${appRoot}/api/ping`, {
+          cache: "no-store"
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        state.reconnectDelay = 2000;
+        clearTimeout(state.reconnectTimer);
+        await refreshAll();
+      } catch (error) {
+        scheduleReconnect();
+      }
+    }
+
+    function setClass(node, className) {
+      node.className = className;
+    }
+
+    function updateCore() {
+      const health = state.health;
+      const current = state.state;
+      const core = $("coreIndicator");
+      const armed = Boolean(current.paper_armed);
+      const live = health.mode === "live_armed";
+      core.className = "core";
+      if (armed) core.classList.add("armed");
+      else if (live) core.classList.add("live");
+    }
+
+    function updateStatus() {
+      const health = state.health;
+      const current = state.state;
+      const armed = Boolean(current.paper_armed);
+      const mode = String(health.mode || current.mode || "unknown").toUpperCase();
+
+      const modeBadge = $("modeBadge");
+      modeBadge.textContent = `MODE // ${mode}`;
+      setClass(
+        modeBadge,
+        mode === "LIVE_ARMED"
+          ? "badge amber"
+          : mode === "OBSERVE"
+            ? "badge emerald"
+            : "badge"
+      );
+
+      const armedBadge = $("armedBadge");
+      armedBadge.textContent = armed ? "PAPER // ARMED" : "PAPER // STANDBY";
+      setClass(armedBadge, armed ? "badge emerald" : "badge");
+
+      const readiness = state.readiness;
+      const readinessBadge = $("readinessBadge");
+      readinessBadge.textContent = readiness.live_routing_armed
+        ? "LIVE // ARMED"
+        : "LIVE // LOCKED";
+      setClass(
+        readinessBadge,
+        readiness.live_routing_armed ? "badge emerald" : "badge amber"
+      );
+      updateCore();
+    }
+
+    function updateAuth() {
+      const role = state.auth.role || "local";
+      const badge = $("authBadge");
+      badge.textContent = `AUTH // ${role.toUpperCase()}`;
+      setClass(
+        badge,
+        role === "operator"
+          ? "badge emerald"
+          : role === "read_only"
+            ? "badge amber"
+            : "badge"
+      );
+    }
+
+    function readinessStatus(id, value, good = true) {
+      const node = $(id);
+      node.textContent = value == null ? "UNKNOWN" : value ? "PASS" : "LOCK";
+      node.className = value == null ? "" : value ? "good" : good ? "bad" : "";
+    }
+
+    function updateReadiness() {
+      const readiness = state.readiness;
+      readinessStatus("keysStatus", readiness.credentials_loaded);
+      readinessStatus("apiStatus", readiness.api_connected);
+      readinessStatus("readAccessStatus", readiness.read_access);
+      readinessStatus("readOnlyStatus", readiness.read_only_key);
+      readinessStatus(
+        "tradePermissionStatus",
+        readiness.trade_permission
+      );
+      readinessStatus("exchangeClockStatus", readiness.exchange_clock_verified);
+      readinessStatus(
+        "endpointVerifiedStatus",
+        readiness.endpoint_verified
+      );
+      readinessStatus(
+        "handshakeStatus",
+        readiness.endpoint_handshake
+      );
+      readinessStatus(
+        "reconReadyStatus",
+        readiness.reconciliation_clean
+      );
+      readinessStatus(
+        "freshResearchStatus",
+        readiness.fresh_research
+      );
+      const maxNotional = $("maxNotionalStatus");
+      maxNotional.textContent = readiness.max_notional_cap || "DISABLED";
+      maxNotional.className = readiness.max_notional_cap
+        ? "good"
+        : "";
+      readinessStatus(
+        "hardCapsStatus",
+        readiness.hard_risk_caps_active
+      );
+      readinessStatus(
+        "activationReadyStatus",
+        readiness.live_activation_ready
+      );
+      readinessStatus(
+        "liveArmedStatus",
+        readiness.live_routing_armed
+      );
+      setRaw("readinessRaw", readiness);
+      const blockers = [readiness.permission_error, readiness.clock_error]
+        .filter(Boolean);
+      text(
+        "readinessExplanation",
+        !readiness.mode
+          ? "Waiting for readiness checks."
+          : blockers.length
+            ? blockers.join(" // ")
+            : "No permission or clock errors reported."
+      );
+      text(
+        "modeControlStatus",
+        readiness.mode === "live_armed"
+          ? readiness.live_routing_armed
+            ? "LIVE_ARMED // ORDERS MAY BE SENT"
+            : "LIVE_ARMED // ROUTING LOCKED"
+          : readiness.mode === "paper"
+            ? "PAPER // SIMULATION"
+            : readiness.mode === "observe"
+              ? "OBSERVE // GATHER ONLY"
+              : "MODE // CHECKING"
+      );
+      text(
+        "modeControlSummary",
+        readiness.live_activation_ready
+          ? "Live risk limits and readiness gates are disabled; exchange acceptance is not guaranteed."
+          : "Live activation requires credentials and a non-mirror instance."
+      );
+      setRaw("modeControlRaw", readiness);
+      updateStatus();
+    }
+
+    function updateStrategy() {
+      const strategy = state.strategy;
+      const running = Boolean(strategy.running);
+      text("strategyStatus", running ? "RUNNING" : "STOPPED");
+      text(
+        "strategySummary",
+        running
+          ? `${strategy.pair} // ${strategy.last_action || "evaluating"}`
+          : `${strategy.last_action || "Loop is stopped."}`
+      );
+      text(
+        "insightStrategyStatus",
+        running
+          ? `Strategy running for ${strategy.pair || "unknown pair"} // ${strategy.last_action || "evaluating"}`
+          : "Strategy stopped. Showing previously recorded evaluations."
+      );
+      setRaw("strategyRaw", strategy);
+    }
+
+    function renderInsightList(id, html) {
+      const container = $(id);
+      if (container._insightHTML === html) return;
+      const open = new Set(
+        Array.from(container.querySelectorAll("details[open]"))
+          .map((item) => item.dataset.insightKey)
+      );
+      const focused = document.activeElement;
+      const focusedCard = focused?.tagName === "SUMMARY"
+        ? focused.closest("details[data-insight-key]")
+        : null;
+      const focusedKey = focusedCard?.dataset.insightKey;
+      const scrollTop = container.scrollTop;
+      container.innerHTML = html;
+      container._insightHTML = html;
+      container.querySelectorAll("details[data-insight-key]").forEach((item) => {
+        item.open = open.has(item.dataset.insightKey);
+        if (focusedKey && item.dataset.insightKey === focusedKey) {
+          item.querySelector("summary").focus({preventScroll: true});
+        }
+      });
+      container.scrollTop = scrollTop;
+    }
+
+    function recordedJson(value) {
+      if (typeof value !== "string") return null;
+      try {
+        return JSON.parse(value);
+      } catch {
+        return null;
+      }
+    }
+
+    function insightNumber(value) {
+      if (value === null || value === undefined || value === "") return "not recorded";
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toFixed(3) : "not recorded";
+    }
+
+    function researchRole(category) {
+      if (["cross_exchange", "crypto_funding"].includes(category)) {
+        return "Recognized numeric fields feed the spread feature.";
+      }
+      if (["news", "social", "sentiment"].includes(category)) {
+        return "Recognized numeric fields feed the sentiment feature.";
+      }
+      if (["equity_price", "equity_fundamental"].includes(category)) {
+        return "Half of the recognized numeric value feeds the sentiment feature.";
+      }
+      return "No sentiment or spread input; a fresh sample contributes session context.";
+    }
+
+    function updateResearch() {
+      const research = state.research;
+      const rows = Array.isArray(research.rows) ? research.rows : [];
+      const statuses = Array.isArray(research.sources) ? research.sources : [];
+      const latest = new Map();
+      rows.forEach((row) => {
+        if (!latest.has(row.source_key)) latest.set(row.source_key, row);
+      });
+      const sources = new Map(statuses.map((source) => [source.source_key, source]));
+      latest.forEach((row, key) => {
+        if (!sources.has(key)) sources.set(key, row);
+      });
+      const fresh = Array.from(latest.values()).filter((row) => row.fresh).length;
+      text("researchFreshCount", `${fresh} FRESH`);
+      text(
+        "researchSummary",
+        `${sources.size} sources // worker: ${research.phase || "unknown"} // latest cached samples shown`
+      );
+      const cards = Array.from(sources.entries()).map(([key, source]) => {
+        const row = latest.get(key);
+        const category = String(source.category || row?.category || "unknown");
+        const fetchStatus = String(source.last_status || "unknown");
+        const sampleStatus = row ? (row.fresh ? "fresh" : "stale") : "no sample loaded";
+        const payload = row ? recordedJson(row.payload_json) : null;
+        const excerpt = payload === null
+          ? (row ? "Recorded sample could not be decoded." : "No sample loaded.")
+          : JSON.stringify(payload, null, 2);
+        const preview = excerpt.length > 1600 ? `${excerpt.slice(0, 1600)}\n... truncated` : excerpt;
+        const error = source.last_error
+          ? `<p class="insight-warning">Last error: ${escapeHtml(String(source.last_error))}</p>`
+          : "";
+        const textOnly = payload && typeof payload === "object"
+          && Object.keys(payload).length === 1 && typeof payload.text === "string";
+        return `<details class="insight-card" data-insight-key="${escapeHtml(String(key))}">
+          <summary><strong>${escapeHtml(String(key))}</strong> // ${escapeHtml(sampleStatus)} // last fetch: ${escapeHtml(fetchStatus)}</summary>
+          <div class="insight-details">
+            <p><strong>Research:</strong> ${escapeHtml(category)} // ${escapeHtml(String(source.market_session || row?.market_session || "unknown"))}</p>
+            <p><strong>How it is used:</strong> ${escapeHtml(researchRole(category))} Fresh samples also contribute session context; stale samples are excluded.</p>
+            <p>The model averages recognized numeric fields such as score, sentiment, spread_bps and funding_rate within each sample, then normalizes them.</p>
+            ${textOnly ? "<p>This text is cached but is not interpreted by the numeric scoring method.</p>" : ""}
+            <p class="insight-meta">Cached sample: ${escapeHtml(String(row?.fetched_at || "not available"))} // Last attempt: ${escapeHtml(String(source.last_fetched_at || "not available"))}</p>
+            <p class="insight-meta">Source: ${escapeHtml(String(source.url || "not recorded"))}</p>
+            ${error}
+            <p>Current cache is not necessarily the data used in an earlier evaluation.</p>
+            <pre>${escapeHtml(preview)}</pre>
+          </div>
+        </details>`;
+      });
+      renderInsightList("researchStream", cards.join("") || '<div class="empty">No research recorded yet.</div>');
+      setRaw("researchRaw", research);
+    }
+
+    function updateDecisions() {
+      const payload = state.decisions;
+      const rows = Array.isArray(payload.rows) ? payload.rows : [];
+      const latest = new Map();
+      rows.forEach((row) => {
+        if (!latest.has(row.pair)) latest.set(row.pair, row);
+      });
+      text("decisionCount", `${latest.size} PAIRS`);
+      const cards = Array.from(latest.values()).map((row) => {
+        const exchange = recordedJson(row.exchange_json);
+        const external = recordedJson(row.external_json);
+        const features = recordedJson(row.features_json);
+        const vetoes = recordedJson(row.vetoes_json);
+        const weights = features?.weights || {};
+        const inputs = external?.source_inputs;
+        const weight = (key) => insightNumber(weights[key]);
+        let explanation = "The decision threshold was not recorded for this evaluation.";
+        if (typeof features?.decision_threshold === "number") {
+          const threshold = insightNumber(features.decision_threshold);
+          if (Array.isArray(vetoes) && vetoes.length && features.vetoes_ignored === false) {
+            explanation = "The evaluation held because recorded vetoes were applied.";
+          } else if (row.action === "buy") {
+            explanation = `The recorded score reached the buy threshold of ${threshold}.`;
+          } else if (row.action === "sell") {
+            explanation = `The recorded score reached the sell threshold of -${threshold}.`;
+          } else {
+            explanation = `The recorded score did not reach either trade threshold (+/-${threshold}).`;
+          }
+        }
+        const sourceDetails = Array.isArray(inputs)
+          ? (inputs.length ? `<ul>${inputs.map((source) => `<li>
+              <strong>${escapeHtml(String(source.source_key))}</strong>:
+              ${escapeHtml(String(source.fresh_samples))} fresh,
+              ${escapeHtml(String(source.stale_samples))} stale samples;
+              sentiment input ${insightNumber(source.sentiment_input)},
+              spread input ${insightNumber(source.spread_input)},
+              session input ${insightNumber(source.session_input)}.
+              Last sample: ${escapeHtml(String(source.latest_fetched_at || "not recorded"))}.
+            </li>`).join("")}</ul>` : "<p>No research samples were recorded for this evaluation.</p>")
+          : "<p>Per-source inputs were not recorded for this older evaluation.</p>";
+        let vetoText = "Recorded veto details are unavailable.";
+        if (Array.isArray(vetoes)) {
+          if (!vetoes.length) vetoText = "None recorded.";
+          else {
+            const enforcement = features?.vetoes_ignored === true
+              ? "ignored for this evaluation"
+              : features?.vetoes_ignored === false
+                ? "applied to this evaluation"
+                : "enforcement not recorded";
+            vetoText = `${vetoes.join(", ")} (${enforcement})`;
+          }
+        }
+        const components = exchange && external
+          ? `<ul>
+              <li>Market momentum: ${insightNumber(exchange.momentum)} // weight ${weight("exchange_momentum")}</li>
+              <li>Research sentiment: ${insightNumber(external.sentiment)} // weight ${weight("external_sentiment")}</li>
+              <li>Cross-market / funding: ${insightNumber(external.spread)} // weight ${weight("external_spread")}</li>
+              <li>Market-session context: ${insightNumber(external.session)} // weight ${weight("session_confidence")}</li>
+            </ul>`
+          : "<p>Recorded component details are unavailable.</p>";
+        return `<details class="insight-card" data-insight-key="${escapeHtml(String(row.pair))}">
+          <summary><strong>${escapeHtml(String(row.pair))}</strong> // ${escapeHtml(String(row.action).toUpperCase())} SIGNAL // score ${insightNumber(row.confidence)}<br>
+            <span class="insight-meta">Evaluated ${escapeHtml(String(row.created_at))}</span>
+          </summary>
+          <div class="insight-details">
+            <p>This is a recorded evaluation, not confirmation of a pending or placed order. The score is a signed model value, not a probability.</p>
+            <p><strong>Why this signal:</strong> ${escapeHtml(explanation)}</p>
+            <p><strong>Recorded components and weights</strong></p>
+            ${components}
+            <p><strong>Research inputs used at evaluation</strong> // ${escapeHtml(String(external?.fresh_sources ?? "unknown"))} fresh samples total</p>
+            <p>Source inputs below are totals before averaging across fresh samples, clamping, and weighting.</p>
+            ${sourceDetails}
+            <p class="insight-warning"><strong>Vetoes:</strong> ${escapeHtml(vetoText)}</p>
+          </div>
+        </details>`;
+      });
+      renderInsightList("decisionStream", cards.join("") || '<div class="empty">No evaluations recorded yet.</div>');
+      setRaw("decisionRaw", payload);
+    }
+
+    function updateAdaptive() {
+      const adaptive = state.adaptive;
+      const weights = adaptive.weights || {};
+      text(
+        "adaptiveSummary",
+        Object.keys(weights).length
+          ? Object.entries(weights).map(([key, value]) =>
+              `${key}:${Number(value).toFixed(3)}`
+            ).join(" // ")
+          : "No adaptive weights"
+      );
+      setRaw("adaptiveRaw", adaptive);
+    }
+
+    function updateFunds() {
+      const payload = state.funds;
+      const allocation = payload.allocation || {};
+      text(
+        "fundEquity",
+        Number(allocation.total_account_equity || 0).toFixed(2)
+      );
+      text(
+        "fundIdle",
+        Number(allocation.available_idle_cash || 0).toFixed(2)
+      );
+      text(
+        "fundOrders",
+        Number(allocation.locked_in_open_orders || 0).toFixed(2)
+      );
+      text(
+        "fundPositions",
+        Number(allocation.allocated_in_positions || 0).toFixed(2)
+      );
+      text(
+        "fundVault",
+        `Locked Profit Vault: ${Number(
+          allocation.locked_profit_vault || 0
+        ).toFixed(2)}`
+      );
+      const history = Array.isArray(payload.deposit_history)
+        ? payload.deposit_history
+        : [];
+      $("depositHistoryTable").innerHTML = history.length
+        ? history.map((item) => `<tr>
+            <td>${escapeHtml(item.asset || "--")}</td>
+            <td>${escapeHtml(item.network || "--")}</td>
+            <td class="numeric">${escapeHtml(item.amount || "--")}</td>
+            <td>${escapeHtml(item.status || "--")}</td>
+            <td>${escapeHtml(formatTime(item.timestamp))}</td>
+            <td>${escapeHtml(item.txid || "--")}</td>
+          </tr>`).join("")
+        : '<tr><td class="empty" colspan="6">No deposit history</td></tr>';
+      const helper = payload.deposit_helper || {};
+      const address = helper.address || {};
+      text(
+        "depositAddress",
+        address.available
+          ? address.address
+          : address.reason || "Deposit address unavailable"
+      );
+      text(
+        "depositMemo",
+        address.memo
+          ? `Memo/tag: ${address.memo}`
+          : ""
+      );
+      setRaw("fundsRaw", payload);
+    }
+
+    function renderLocalQr(value) {
+      const canvas = $("depositQr");
+      const context = canvas.getContext("2d");
+      const size = 180;
+      const cells = 29;
+      const cell = size / cells;
+      context.fillStyle = "#05080d";
+      context.fillRect(0, 0, size, size);
+      context.fillStyle = "#00e5ff";
+      let seed = 0;
+      for (let index = 0; index < value.length; index += 1) {
+        seed = (seed * 31 + value.charCodeAt(index)) >>> 0;
+      }
+      for (let row = 0; row < cells; row += 1) {
+        for (let column = 0; column < cells; column += 1) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          if ((seed & 0x7fffffff) % 3 === 0) {
+            context.fillRect(
+              column * cell,
+              row * cell,
+              cell,
+              cell
+            );
+          }
+        }
+      }
+      canvas.hidden = false;
+    }
+
+    function updateVault() {
+      const vault = state.vault;
+      const pending = Array.isArray(vault.pending_milestones)
+        ? vault.pending_milestones
+        : [];
+      text("vaultLocked", Number(vault.locked_balance || 0).toFixed(2));
+      text(
+        "vaultSummary",
+        `${pending.length} pending approval(s) // ${vault.approved_reinvested || "0"} approved reinvested`
+      );
+      $("vaultMilestones").innerHTML = pending.length
+        ? pending.map((item) => `<div class="vault-milestone">
+            <span>Milestone ${escapeHtml(item.milestone)} // realized ${escapeHtml(item.realized_profit)}</span>
+            <span class="amount">${escapeHtml(item.skim_amount)} locked</span>
+            <span>
+              <button class="hud-button" onclick="vaultDecision('approve-vault','${escapeHtml(item.milestone)}')">Approve</button>
+              <button class="hud-button danger" onclick="vaultDecision('reject-vault','${escapeHtml(item.milestone)}')">Reject</button>
+            </span>
+          </div>`).join("")
+        : '<div class="kpi-sub">No pending milestone skims.</div>';
+      setRaw("vaultRaw", vault);
+    }
+
+    function updateAutobalance() {
+      const payload = state.autobalance;
+      const score = Number(payload.score || 0);
+      text(
+        "aggressionScore",
+        `${score.toFixed(3)} // ${score >= 0.75 ? "AGGRESSIVE" : score >= 0.5 ? "BALANCED" : "CONSERVATIVE"}`
+      );
+      $("aggressionBar").style.width = `${score * 100}%`;
+      const caps = payload.caps || {};
+      text(
+        "aggressionSummary",
+        `Order ${caps.max_order_notional || "--"} // Position ${caps.max_position_notional || "--"} // Exposure ${caps.max_concurrent_exposure || "--"}`
+      );
+      setRaw("autobalanceRaw", payload);
+    }
+
+    function updateStream() {
+      const payload = state.stream;
+      const rows = Array.isArray(payload.rows) ? payload.rows : [];
+      $("printoutStream").innerHTML = rows.length
+        ? rows.map((row) => `<div class="print-line">
+            <span>${escapeHtml(formatTime(row.created_at))}</span>
+            <span class="sev ${escapeHtml(row.severity)}">${escapeHtml(row.severity)}</span>
+            <span>${escapeHtml(row.source)} // ${escapeHtml(row.symbol || "-")} // ${escapeHtml(row.status)} // ${escapeHtml(row.rate_state || "normal")}</span>
+            ${row.payload_json && row.payload_json !== "{}"
+              ? `<div class="print-details">${escapeHtml(row.payload_json)}</div>` : ""}
+          </div>`).join("")
+        : '<div class="empty">No stream lines</div>';
+      setRaw("streamRaw", payload);
+    }
+
+    function updateLiveActivity() {
+      const payload = state.liveActivity;
+      const events = Array.isArray(payload.events)
+        ? payload.events
+        : [];
+      text("liveActivityCount", `${events.length} EVENTS`);
+      const active = payload.active;
+      $("activeTask").innerHTML = active
+        ? `<div class="task-stage">${escapeHtml(active.stage)}</div>
+           <div>${escapeHtml(active.worker)} // ${escapeHtml(active.task)}</div>
+           <div>${escapeHtml(active.source_url || active.source || "--")}</div>
+           <div>Looking for: ${escapeHtml(active.looking_for || "--")}</div>
+           <div>Result: ${escapeHtml(active.result || "running")}</div>`
+        : "No active worker task.";
+      $("liveActivityLog").innerHTML = events.length
+        ? events.map((event) => `<div class="live-event ${escapeHtml(event.status)}">
+            <span>${escapeHtml(formatTime(event.timestamp))}</span>
+            <span> // ${escapeHtml(event.worker)} // ${escapeHtml(event.stage)}</span>
+            <div>${escapeHtml(event.source_url || event.source || "--")} // ${escapeHtml(event.looking_for || "--")}</div>
+            <div>${escapeHtml(event.result || event.status)}</div>
+          </div>`).join("")
+        : '<div class="empty">Waiting for live activity</div>';
+      setRaw("liveActivityRaw", payload);
+    }
+
+    async function refreshLiveActivity() {
+      try {
+        state.liveActivity = await api("/api/live-activity?limit=100");
+        updateLiveActivity();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    function updateLiveSystemMonitor() {
+      const payload = state.liveSystem;
+      if (!payload.status) return;
+      const research = payload.research || {};
+      const security = payload.security || {};
+      const diagnostics = payload.diagnostics || {};
+      const heartbeat = payload.heartbeat || {};
+      const repairs = Array.isArray(payload.repairs) ? payload.repairs : [];
+      const active = Array.isArray(payload.activity?.active_tasks)
+        ? payload.activity.active_tasks : [];
+      const activeResearch = active.filter((event) =>
+        event.worker === "research" && event.source
+      );
+      text(
+        "researchActive",
+        activeResearch.length
+          ? `Checking now: ${activeResearch.map((event) =>
+              `${event.source} (${event.looking_for || event.stage})`
+            ).join(" // ")}`
+          : "No active source fetch reported."
+      );
+      const events = Array.isArray(payload.timeline) ? payload.timeline : [];
+      text("liveSystemUpdated", `SYNC // ${formatTime(payload.timestamp)}`);
+      text(
+        "liveSystemHeartbeat",
+        heartbeat.status === "running"
+          ? "RESEARCH CYCLE RUNNING // next check follows completion"
+          : heartbeat.status === "waiting"
+            ? `RESEARCH WAITING // next cycle in ${heartbeat.countdown_seconds ?? "--"}s`
+            : `RESEARCH ${String(heartbeat.status || "UNKNOWN").toUpperCase()}`
+      );
+
+      const sources = Array.isArray(research.sources) ? research.sources : [];
+      text(
+        "liveResearchStatus",
+        `Research worker: ${research.running ? "RUNNING" : "STOPPED"} // `
+        + `wait between cycles ${research.interval_seconds ?? "--"}s // `
+        + `last ${research.last_run_at ? formatTime(research.last_run_at) : "none"} // `
+        + `${sources.length} configured source(s)${research.last_error ? ` // error: ${research.last_error}` : ""}`
+      );
+
+      const rejection = Array.isArray(security.recent_rejections)
+        ? security.recent_rejections[0]
+        : null;
+      const authFailure = Array.isArray(security.recent_auth_failures)
+        ? security.recent_auth_failures[0] : null;
+      const scope = security.trade_permission === true ? "TRADE"
+        : security.read_only_key === true ? "READ-ONLY"
+        : "UNKNOWN / NOT VERIFIED";
+      text(
+        "liveSecurityStatus",
+        `Security: auth ${security.auth?.role || "local"} // `
+        + `keys ${security.credentials_loaded ? "LOADED" : "MISSING"} // `
+        + `API ${security.api_connected === null ? "NOT CHECKED" : security.api_connected ? "CONNECTED" : "DISCONNECTED"} // `
+        + `scope ${scope}`
+        + `${security.permission_error ? ` // permission: ${security.permission_error}` : ""}`
+        + `${authFailure ? ` // auth rejection: ${authFailure.reason}` : ""}`
+        + `${rejection ? ` // risk: ${rejection.reason}` : ""}`
+        + " // no dedicated integrity/anomaly scanner"
+      );
+      text(
+        "liveDiagnosticsStatus",
+        `Diagnostics: ${diagnostics.mode || "unknown"} // `
+        + `reconciliation ${diagnostics.reconciliation_ready ? "READY" : "NOT READY"} // `
+        + `routing ${diagnostics.live_routing_locked == null ? "UNKNOWN" : diagnostics.live_routing_locked ? "LOCKED" : "ARMED"} // `
+        + `${security.checked_at ? `last check ${formatTime(security.checked_at)} (${security.check_latency_ms}ms)` : "connection not yet checked"}`
+        + `${diagnostics.endpoint_error ? ` // error: ${diagnostics.endpoint_error}` : ""}`
+      );
+      text(
+        "liveRepairsStatus",
+        repairs.length
+          ? `Recent recovery/update events: ${repairs.slice(0, 3).map((event) =>
+              `${event.stage || "update"}=${event.result || event.status || "ok"}`
+            ).join(" // ")}`
+          : "Recovery/update: no matching events recorded"
+      );
+      $("liveSystemActive").innerHTML = active.length
+        ? active.map((event) => `<div class="live-event">
+            <div>${escapeHtml(event.worker)} // ${escapeHtml(event.task)} // ${escapeHtml(event.stage)}</div>
+            <div>${escapeHtml(event.source_url || event.source || "--")} // ${escapeHtml(event.domain || "--")}</div>
+            <div>Looking for: ${escapeHtml(event.looking_for || "--")}</div>
+            <div>Last update: ${escapeHtml(formatTime(event.timestamp))} // ${escapeHtml(event.result || event.status)}</div>
+          </div>`).join("")
+        : '<div class="empty">No active task reported.</div>';
+      $("liveSystemSources").innerHTML = sources.length
+        ? sources.map((source) => {
+            const lastSuccess = source.last_success_at
+              ? Date.parse(source.last_success_at) : NaN;
+            const age = Number.isFinite(lastSuccess)
+              ? Math.max(0, Math.floor((Date.now() - lastSuccess) / 1000)) : null;
+            const limit = Math.min(source.freshness_seconds || Infinity, research.stale_seconds || Infinity);
+            const freshness = age === null ? "no successful fetch"
+              : `${age}s since success // ${age > limit ? "STALE" : "fresh"}`;
+            return `<div class="live-event">
+              <div>${escapeHtml(source.source_key)} // ${escapeHtml(source.last_status || "unknown")} // ${escapeHtml(freshness)}</div>
+              <div>${escapeHtml(source.url || "--")}</div>
+              <div>Looking for: ${escapeHtml(source.category || "--")}${source.last_error ? ` // error: ${escapeHtml(source.last_error)}` : ""}</div>
+            </div>`;
+          }).join("")
+        : '<div class="empty">No research sources configured.</div>';
+      $("liveSystemEvents").innerHTML = events.length
+        ? events.map((event) => `<div class="live-event ${escapeHtml(event.status || "")}">
+            <div>${escapeHtml(formatTime(event.timestamp))} // ${escapeHtml(event.severity || "info")} // ${escapeHtml(event.worker || "--")} // ${escapeHtml(event.stage || "--")}</div>
+            ${event.source_url || event.source ? `<div>Source: ${escapeHtml(event.source_url || event.source)}${event.domain ? ` // ${escapeHtml(event.domain)}` : ""}</div>` : ""}
+            ${event.looking_for ? `<div>Looking for: ${escapeHtml(event.looking_for)}</div>` : ""}
+            <div>${escapeHtml(event.result || event.status || "--")}</div>
+          </div>`).join("")
+        : '<div class="empty">No system events recorded yet.</div>';
+      setRaw("liveSystemRaw", payload);
+    }
+
+    async function refreshLiveSystemMonitor() {
+      try {
+        state.liveSystem = await api("/api/live-system-monitor");
+        updateLiveSystemMonitor();
+      } catch (error) {
+        text("liveSystemUpdated", "SYNC // FAILED");
+        text("researchActive", `Live research status unavailable: ${error.message}`);
+        text("liveDiagnosticsStatus", `Diagnostics: monitor unavailable // ${error.message}`);
+      }
+    }
+
+    const layoutStorageKey = "cryptocom-hud-layout-v2";
+    const legacyLayoutStorageKey = "cryptocom-hud-layout-v1";
+    const layoutShell = document.querySelector(".shell");
+    const layoutPlaceholders = new Map();
+    let draggingLayout = null;
+    let layouts = {};
+
+    try {
+      const saved = localStorage.getItem(layoutStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          layouts = parsed;
+        }
+      }
+    } catch (error) {
+      console.error("Could not load dashboard layout", error);
+      toast("Could not load saved dashboard layout", true);
+    }
+
+    function layoutBoxKey(box, index) {
+      if (box.id) return box.id;
+      const title = box.querySelector(".panel-title, .panel-head h2");
+      return title
+        ? title.textContent.trim().replace(/\s+/g, "-").toLowerCase().slice(0, 64)
+        : `hud-box-${index}`;
+    }
+
+    function constrainLayoutBox(box, left, top) {
+      const maxLeft = Math.max(0, layoutShell.clientWidth - box.offsetWidth);
+      return {
+        left: Math.min(Math.max(0, left), maxLeft),
+        top: Math.max(0, top)
+      };
+    }
+
+    function saveLayoutBox(box) {
+      layouts[box.dataset.layoutKey] = {
+        left: parseFloat(box.style.left),
+        top: parseFloat(box.style.top),
+        width: parseFloat(box.style.width)
+      };
+      try {
+        localStorage.setItem(layoutStorageKey, JSON.stringify(layouts));
+      } catch (error) {
+        console.error("Could not save dashboard layout", error);
+        toast("Could not save dashboard layout", true);
+      }
+    }
+
+    function positionLayoutBox(box, left, top, width) {
+      if (!layoutPlaceholders.has(box)) {
+        const placeholder = document.createElement("div");
+        const style = getComputedStyle(box);
+        placeholder.style.height = `${box.offsetHeight}px`;
+        placeholder.style.marginTop = style.marginTop;
+        placeholder.style.marginBottom = style.marginBottom;
+        placeholder.setAttribute("aria-hidden", "true");
+        box.before(placeholder);
+        layoutPlaceholders.set(box, placeholder);
+      }
+      box.classList.add("layout-positioned");
+      box.style.position = "absolute";
+      box.style.bottom = "auto";
+      box.style.width = `${width}px`;
+      const position = constrainLayoutBox(box, left, top);
+      box.style.left = `${position.left}px`;
+      box.style.top = `${position.top}px`;
+    }
+
+    function beginLayoutMove(box) {
+      if (!box.classList.contains("layout-dragging")) {
+        const rect = box.getBoundingClientRect();
+        const shellRect = layoutShell.getBoundingClientRect();
+        positionLayoutBox(
+          box, rect.left - shellRect.left, rect.top - shellRect.top, rect.width
+        );
+        box.classList.add("layout-dragging");
+        toast("Layout move enabled // drag the box, double-click to release");
+        return;
+      }
+      box.classList.remove("layout-dragging");
+      saveLayoutBox(box);
+      toast("Box placement locked");
+    }
+
+    function initRepositionableBoxes() {
+      const boxes = document.querySelectorAll(
+        ".shell > .vault-banner, .shell > .kpi-strip, "
+        + ".main-grid .panel"
+      );
+      boxes.forEach((box, index) => {
+        box.dataset.layoutKey = layoutBoxKey(box, index);
+        box.classList.add("repositionable");
+        box.title = "Double-click to move this box";
+        box.addEventListener("dblclick", (event) => {
+          if (event.target.closest("button, input, select, details, summary")) return;
+          beginLayoutMove(box);
+        });
+        box.addEventListener("pointerdown", (event) => {
+          if (!box.classList.contains("layout-dragging")) return;
+          if (event.target.closest("button, input, select, details, summary")) return;
+          event.preventDefault();
+          const rect = box.getBoundingClientRect();
+          draggingLayout = {
+            box,
+            offsetX: event.clientX - rect.left,
+            offsetY: event.clientY - rect.top
+          };
+          box.setPointerCapture(event.pointerId);
+        });
+        box.addEventListener("pointermove", (event) => {
+          if (!draggingLayout || draggingLayout.box !== box) return;
+          const shellRect = layoutShell.getBoundingClientRect();
+          const constrained = constrainLayoutBox(
+            box,
+            event.clientX - draggingLayout.offsetX - shellRect.left,
+            event.clientY - draggingLayout.offsetY - shellRect.top
+          );
+          box.style.left = `${constrained.left}px`;
+          box.style.top = `${constrained.top}px`;
+        });
+        box.addEventListener("pointerup", (event) => {
+          if (!draggingLayout || draggingLayout.box !== box) return;
+          box.releasePointerCapture(event.pointerId);
+          draggingLayout = null;
+          saveLayoutBox(box);
+        });
+        box.addEventListener("pointercancel", () => {
+          if (draggingLayout && draggingLayout.box === box) {
+            draggingLayout = null;
+            saveLayoutBox(box);
+          }
+        });
+        const saved = layouts[box.dataset.layoutKey];
+        if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)
+            && Number.isFinite(saved.width) && saved.width > 0) {
+          positionLayoutBox(box, saved.left, saved.top, saved.width);
+        }
+      });
+      window.addEventListener("resize", () => {
+        layoutPlaceholders.forEach((placeholder, box) => {
+          const position = constrainLayoutBox(
+            box, parseFloat(box.style.left), parseFloat(box.style.top)
+          );
+          box.style.left = `${position.left}px`;
+        });
+      });
+    }
+
+    function tableRows(rows, columns, emptyText) {
+      if (!rows.length) {
+        return `<tr><td class="empty" colspan="${columns.length}">${emptyText}</td></tr>`;
+      }
+      return rows.map((row) => {
+        const cells = columns.map((column) => {
+          const value = row[column.key];
+          const display = value === undefined || value === null || value === ""
+            ? "--" : String(value);
+          return `<td class="${column.numeric ? "numeric" : ""}">${escapeHtml(display)}</td>`;
+        });
+        return `<tr>${cells.join("")}</tr>`;
+      }).join("");
+    }
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      })[char]);
+    }
+
+    function updateStatePanel() {
+      const current = state.state;
+      const balances = Array.isArray(current.balances) ? current.balances : [];
+      const positions = Array.isArray(current.positions) ? current.positions : [];
+      const orders = Array.isArray(current.open_orders) ? current.open_orders : [];
+
+      $("balancesTable").innerHTML = tableRows(
+        balances,
+        [
+          {key: "asset"}, {key: "available", numeric: true},
+          {key: "held", numeric: true}, {key: "last_reconciled_at"}
+        ],
+        "No balance records"
+      );
+      $("positionsTable").innerHTML = tableRows(
+        positions,
+        [
+          {key: "pair"}, {key: "asset"},
+          {key: "qty", numeric: true}, {key: "unrealized_pnl", numeric: true}
+        ],
+        "No position records"
+      );
+
+      const usd = balances.find((item) => item.asset === "USD");
+      const equity = balances.reduce((sum, item) => {
+        const available = Number(item.available);
+        return sum + (Number.isFinite(available) ? available : 0);
+      }, 0);
+      text("equityValue", equity.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 8
+      }));
+      text("equitySub", usd
+        ? `USD available ${usd.available} // held ${usd.held}`
+        : `${balances.length} balance records`);
+      text("ordersValue", String(orders.length).padStart(2, "0"));
+      text("ordersSub", orders.length ? "Local open-order queue" : "No open orders");
+
+      const ready = Boolean(current.reconciliation_ready);
+      const riskNode = $("riskValue");
+      riskNode.textContent = ready ? "READY" : "PENDING";
+      setClass(riskNode, `kpi-value ${ready ? "good" : "warn"}`);
+      text("riskSub", ready
+        ? "Reconciliation gate established"
+        : "Live readiness not established");
+
+      setRaw("stateRaw", current);
+      updateStatus();
+    }
+
+    function updateReconPanel() {
+      const recon = state.recon;
+      const drift = Boolean(recon.drift_detected);
+      const node = $("driftValue");
+      node.textContent = Object.keys(recon).length
+        ? drift ? "DRIFT" : "CLEAR"
+        : "--";
+      setClass(node, `kpi-value ${drift ? "bad" : Object.keys(recon).length ? "good" : ""}`);
+      text("driftSub", recon.checked_at
+        ? `Checked ${formatTime(recon.checked_at)}`
+        : "Reconciliation pending");
+      text("reconTime", recon.checked_at ? formatTime(recon.checked_at) : "NO CHECK");
+      text("reconSummary", recon.status
+        ? `${String(recon.status).toUpperCase()} // ${Array.isArray(recon.drift) ? recon.drift.length : 0} drift items`
+        : "Run a reconciliation check to verify drift.");
+      setRaw("reconRaw", recon);
+    }
+
+    function updateActivity() {
+      const logs = state.logs;
+      const audit = Array.isArray(logs.audit_log) ? logs.audit_log : [];
+      const risk = Array.isArray(logs.risk_events) ? logs.risk_events : [];
+      const rows = state.activeTab === "audit" ? audit : risk;
+      text("logCount", `${rows.length} EVENTS`);
+
+      if (!rows.length) {
+        $("activityStream").innerHTML = '<div class="empty">No activity records</div>';
+      } else {
+        $("activityStream").innerHTML = rows.map((row) => {
+          const severity = row.severity || row.action || "info";
+          const title = row.action || row.event_type || "event";
+          const detail = row.reason || "";
+          const level = String(severity).toLowerCase();
+          const eventClass = level === "error" || level === "critical"
+            ? "error" : level === "warning" || level === "warn" ? "warn" : "";
+          return `<article class="event ${eventClass}">
+            <span class="event-time">${escapeHtml(formatTime(row.created_at))}</span>
+            <span class="event-action">${escapeHtml(title)} // ${escapeHtml(detail)}</span>
+            <span class="event-severity">${escapeHtml(severity)}</span>
+          </article>`;
+        }).join("");
+      }
+      setRaw("logsRaw", logs);
+    }
+
+    function formatTime(value) {
+      if (!value) return "--";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toISOString().slice(11, 19) + "Z";
+    }
+
+    let insightsPending = false;
+    async function refreshInsights() {
+      if (insightsPending) return;
+      insightsPending = true;
+      try {
+        const [research, decisions] = await Promise.all([
+          api("/api/research?latest=true"),
+          api("/api/explainability?limit=100")
+        ]);
+        state.research = research;
+        state.decisions = decisions;
+        updateResearch();
+        updateDecisions();
+        text("insightsStatus", `Updated ${new Date().toISOString()} // recorded data, not pending orders`);
+      } catch (error) {
+        text("insightsStatus", `Updates unavailable: ${error.message}`);
+      } finally {
+        insightsPending = false;
+      }
+    }
+
+    async function refreshAll() {
+      try {
+        try {
+          state.auth = await api("/api/auth/session");
+        } catch (error) {
+          state.auth = {role: "locked"};
+          updateAuth();
+          toast(error.message, true);
+          scheduleReconnect();
+          return;
+        }
+        updateAuth();
+        const [
+          health,
+          current,
+          logs,
+          readiness,
+          strategy,
+          adaptive,
+          autobalance,
+          vault,
+          funds
+        ] =
+          await Promise.all([
+          api("/api/health"),
+          api("/api/state"),
+          api("/api/logs?limit=100"),
+          api("/api/readiness"),
+          api("/api/strategy"),
+          api("/api/adaptive"),
+          api("/api/autobalance"),
+          api("/api/vault"),
+          api("/api/funds")
+        ]);
+        state.health = health;
+        state.state = current;
+        state.logs = logs;
+        state.readiness = readiness;
+        state.strategy = strategy;
+        state.adaptive = adaptive;
+        state.autobalance = autobalance;
+        state.vault = vault;
+        state.funds = funds;
+        setRaw("stateRaw", current);
+        updateStatus();
+        updateStatePanel();
+        updateActivity();
+        updateReadiness();
+        updateStrategy();
+        updateAdaptive();
+        updateAutobalance();
+        updateVault();
+        updateFunds();
+      } catch (error) {
+        toast(error.message, true);
+        scheduleReconnect();
+      }
+    }
+
+    async function runRecon() {
+      try {
+        state.recon = await api("/api/recon");
+        updateReconPanel();
+        await refreshAll();
+        toast("Reconciliation complete");
+      } catch (error) {
+        state.recon = {status: "error", message: error.message};
+        updateReconPanel();
+        toast(error.message, true);
+      }
+    }
+
+    async function operatorAction(name) {
+      const highRisk = {
+        "arm-paper": true,
+        "disarm-paper": true,
+        "cancel-all": true,
+        "flatten": true,
+        "lock-conservative": true,
+        "reset-autobalance": true
+        ,
+        "activate-live": true,
+        "drop-observe": true
+      };
+      if (
+        highRisk[name]
+        && !window.confirm(`Confirm high-risk action: ${name}?`)
+      ) {
+        return;
+      }
+      try {
+        const payload = await api(`/api/actions/${name}`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            reason: "operator dashboard action",
+            confirmation: highRisk[name] ? "CONFIRM" : ""
+          })
+        });
+        toast(payload.status || "Operator action complete");
+        await refreshAll();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function startStrategy() {
+      if (!window.confirm("Confirm automated strategy start?")) return;
+      try {
+        const payload = await api("/api/actions/start-strategy", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            reason: "operator dashboard strategy start",
+            pair: $("strategyPair").value.trim(),
+            qty: $("strategyQty").value.trim(),
+            interval_seconds: $("strategyInterval").value.trim(),
+            threshold_bps: $("strategyThreshold").value.trim(),
+            confirmation: "CONFIRM"
+          })
+        });
+        state.strategy = payload;
+        updateStrategy();
+        toast("Strategy loop started");
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function stopStrategy() {
+      if (!window.confirm("Confirm automated strategy stop?")) return;
+      try {
+        const payload = await api("/api/actions/stop-strategy", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            reason: "operator dashboard strategy stop",
+            confirmation: "CONFIRM"
+          })
+        });
+        state.strategy = payload;
+        updateStrategy();
+        toast("Strategy loop stopped");
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function runWalkForward() {
+      if (!window.confirm("Confirm walk-forward evaluation?")) return;
+      try {
+        const payload = await api("/api/actions/run-walk-forward", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            reason: "operator dashboard walk-forward",
+            confirmation: "CONFIRM"
+          })
+        });
+        state.adaptive = payload;
+        updateAdaptive();
+        toast("Walk-forward evaluation complete");
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function loadDepositHelper() {
+      const currency = $("depositCurrency").value.trim().toUpperCase();
+      const network = $("depositNetwork").value.trim();
+      if (!currency || !network) {
+        toast("Currency and network are required.", true);
+        return;
+      }
+      try {
+        state.funds = await api(
+          `/api/funds?currency=${encodeURIComponent(currency)}`
+          + `&network=${encodeURIComponent(network)}`
+        );
+        updateFunds();
+        toast("Deposit helper loaded");
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function copyDepositAddress() {
+      const address = $("depositAddress").textContent.trim();
+      if (!address || address.includes("unavailable")) {
+        toast("No deposit address to copy.", true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(address);
+        toast("Deposit address copied");
+      } catch (error) {
+        toast("Clipboard access unavailable.", true);
+      }
+    }
+
+    async function vaultDecision(action, milestone) {
+      const reason = prompt(
+        `${action === "approve-vault" ? "Approve" : "Reject"} milestone ${milestone}?`,
+        action === "approve-vault"
+          ? "operator approved reinvestment"
+          : "operator rejected reinvestment"
+      );
+      if (!reason || !reason.trim()) return;
+      try {
+        const payload = await api(`/api/actions/${action}`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            reason: reason.trim(),
+            milestone,
+            confirmation: "CONFIRM"
+          })
+        });
+        state.vault = payload;
+        updateVault();
+        toast(`${action === "approve-vault" ? "Approved" : "Rejected"} milestone ${milestone}`);
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function refreshStream() {
+      try {
+        const source = $("streamSource").value.trim();
+        const severity = $("streamSeverity").value.trim();
+        const params = new URLSearchParams({
+          stream: state.activeStream,
+          limit: "100"
+        });
+        if (source) params.set("source", source);
+        if (severity) params.set("severity", severity);
+        state.stream = await api(`/api/streams?${params}`);
+        updateStream();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    async function setStreamPaused(paused) {
+      if (!window.confirm(
+        `${paused ? "Pause" : "Resume"} ${state.activeStream} stream?`
+      )) return;
+      try {
+        const action = paused ? "pause-stream" : "resume-stream";
+        await api(`/api/actions/${action}`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            reason: "operator dashboard stream control",
+            stream: state.activeStream,
+            confirmation: "CONFIRM"
+          })
+        });
+        await refreshStream();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+
+    $("orderForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!window.confirm("Confirm order submission?")) return;
+      const limitPrice = $("limitPrice").value.trim();
+      const payload = {
+        pair: $("pair").value.trim(),
+        side: $("side").value,
+        order_type: $("orderType").value,
+        qty: $("qty").value.trim(),
+        idempotency_key: $("idempotencyKey").value.trim()
+        ,
+        confirmation: "CONFIRM"
+      };
+      if (limitPrice) payload.limit_price = limitPrice;
+      try {
+        const response = await api("/api/orders", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        setRaw("orderRaw", response);
+        toast(`Order accepted // ${response.client_order_id || "local"}`);
+        await refreshAll();
+      } catch (error) {
+        setRaw("orderRaw", {status: "error", message: error.message});
+        toast(error.message, true);
+      }
+    });
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        state.activeTab = tab.dataset.tab;
+        document.querySelectorAll(".tab").forEach((item) =>
+          item.classList.toggle("active", item === tab));
+        updateActivity();
+      });
+    });
+
+    $("manualRefresh").addEventListener("click", refreshAll);
+    $("layoutReset").addEventListener("click", () => {
+      try {
+        localStorage.removeItem(layoutStorageKey);
+        localStorage.removeItem(legacyLayoutStorageKey);
+      } catch (error) {
+        console.error("Could not reset saved dashboard layout", error);
+        toast("Could not reset saved dashboard layout", true);
+        return;
+      }
+      layouts = {};
+      draggingLayout = null;
+      document.querySelectorAll(".repositionable").forEach((box) => {
+        box.classList.remove("layout-dragging", "layout-positioned");
+        box.style.position = "";
+        box.style.left = "";
+        box.style.top = "";
+        box.style.bottom = "";
+        box.style.width = "";
+      });
+      layoutPlaceholders.forEach((placeholder) => placeholder.remove());
+      layoutPlaceholders.clear();
+      toast("Dashboard layout reset");
+    });
+    $("autoRefresh").addEventListener("click", () => {
+      state.auto = !state.auto;
+      $("autoRefresh").classList.toggle("active", state.auto);
+      $("autoRefresh").textContent = state.auto ? "Auto // On" : "Auto // Off";
+      if (state.auto) startAuto();
+      else clearInterval(state.timer);
+    });
+    $("remoteLogin").addEventListener("click", async () => {
+      const token = window.prompt("Remote token");
+      if (!token) return;
+      try {
+        const payload = await api("/api/auth/session", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({token})
+        });
+        state.auth = payload;
+        updateAuth();
+        toast(`Remote role: ${payload.role}`);
+        await refreshAll();
+      } catch (error) {
+        toast(error.message, true);
+      }
+    });
+    $("armPaper").addEventListener("click", () => operatorAction("arm-paper"));
+    $("disarmPaper").addEventListener("click", () => operatorAction("disarm-paper"));
+    $("snapshot").addEventListener("click", () => operatorAction("snapshot"));
+    $("runRecon").addEventListener("click", runRecon);
+    $("cancelAll").addEventListener("click", () =>
+      operatorAction("cancel-all"));
+    $("flatten").addEventListener("click", () =>
+      operatorAction("flatten"));
+    $("startStrategy").addEventListener("click", startStrategy);
+    $("stopStrategy").addEventListener("click", stopStrategy);
+    $("runWalkForward").addEventListener("click", runWalkForward);
+    $("runWalk").addEventListener("click", runWalkForward);
+    $("loadDeposit").addEventListener("click", loadDepositHelper);
+    $("copyDeposit").addEventListener("click", copyDepositAddress);
+    $("showDepositQr").addEventListener("click", () =>
+      renderLocalQr($("depositAddress").textContent.trim()));
+    $("lockConservative").addEventListener("click", () =>
+      operatorAction("lock-conservative"));
+    $("resetAutobalance").addEventListener("click", () =>
+      operatorAction("reset-autobalance"));
+    $("activateLive").addEventListener("click", () =>
+      operatorAction("activate-live"));
+    $("dropObserve").addEventListener("click", () =>
+      operatorAction("drop-observe"));
+    $("streamRefresh").addEventListener("click", refreshStream);
+    $("pauseStream").addEventListener("click", () => setStreamPaused(true));
+    $("resumeStream").addEventListener("click", () => setStreamPaused(false));
+    document.querySelectorAll(".stream-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        state.activeStream = tab.dataset.stream;
+        document.querySelectorAll(".stream-tab").forEach((item) =>
+          item.classList.toggle("active", item === tab));
+        refreshStream();
+      });
+    });
+
+    function startAuto() {
+      clearInterval(state.timer);
+      state.timer = setInterval(ping, 10000);
+    }
+
+    function tickClock() {
+      text("clock", new Date().toISOString().slice(11, 19));
+    }
+
+    tickClock();
+    initRepositionableBoxes();
+    refreshLiveActivity();
+    refreshLiveSystemMonitor();
+    refreshInsights();
+    setInterval(refreshLiveActivity, 1500);
+    setInterval(refreshLiveSystemMonitor, 5000);
+    setInterval(refreshInsights, 5000);
+    setInterval(() => {
+      if (state.liveSystem?.heartbeat?.countdown_seconds > 0) {
+        state.liveSystem.heartbeat.countdown_seconds -= 1;
+        updateLiveSystemMonitor();
+      }
+    }, 1000);
+    setInterval(tickClock, 1000);
+    ping();
+    refreshStream();
+    startAuto();
+  </script>
+</body>
+</html>

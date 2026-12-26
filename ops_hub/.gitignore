@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+data/
+snapshots/
+logs/
+__pycache__/
+*.py[cod]

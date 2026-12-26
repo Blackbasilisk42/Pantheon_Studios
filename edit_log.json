@@ -466,5 +466,77 @@
     "action": "append news crawler receipt",
     "target": "staged_updates/crawler_receipt.txt",
     "backup": "backups/20261020T152139434309Z_15370897_staged_updates__crawler_receipt.txt"
+  },
+  {
+    "timestamp": "2026-10-20T18:06:43.942989+00:00",
+    "action": "stage crawler unavailable status",
+    "target": "staged_updates/news_bulletin.html",
+    "backup": "backups/20261020T180643940986Z_c730a94c_staged_updates__news_bulletin.html"
+  },
+  {
+    "timestamp": "2026-10-20T18:06:43.948739+00:00",
+    "action": "append news crawler receipt",
+    "target": "staged_updates/crawler_receipt.txt",
+    "backup": "backups/20261020T180643946997Z_fc2926f2_staged_updates__crawler_receipt.txt"
+  },
+  {
+    "timestamp": "2026-10-20T18:21:39.580810+00:00",
+    "action": "stage crawler unavailable status",
+    "target": "staged_updates/news_bulletin.html",
+    "backup": "backups/20261020T182139578807Z_e2293f99_staged_updates__news_bulletin.html"
+  },
+  {
+    "timestamp": "2026-10-20T18:21:39.612344+00:00",
+    "action": "append news crawler receipt",
+    "target": "staged_updates/crawler_receipt.txt",
+    "backup": "backups/20261020T182139596578Z_192ce37e_staged_updates__crawler_receipt.txt"
+  },
+  {
+    "timestamp": "2026-10-20T21:06:44.631736+00:00",
+    "action": "stage crawler unavailable status",
+    "target": "staged_updates/news_bulletin.html",
+    "backup": "backups/20261020T210644629733Z_aaeb77fb_staged_updates__news_bulletin.html"
+  },
+  {
+    "timestamp": "2026-10-20T21:06:44.663262+00:00",
+    "action": "append news crawler receipt",
+    "target": "staged_updates/crawler_receipt.txt",
+    "backup": "backups/20261020T210644645497Z_fef2d946_staged_updates__crawler_receipt.txt"
+  },
+  {
+    "timestamp": "2026-10-20T21:21:40.324328+00:00",
+    "action": "stage crawler unavailable status",
+    "target": "staged_updates/news_bulletin.html",
+    "backup": "backups/20261020T212140324328Z_977f7717_staged_updates__news_bulletin.html"
+  },
+  {
+    "timestamp": "2026-10-20T21:21:40.355854+00:00",
+    "action": "append news crawler receipt",
+    "target": "staged_updates/crawler_receipt.txt",
+    "backup": "backups/20261020T212140338089Z_52f759a2_staged_updates__crawler_receipt.txt"
+  },
+  {
+    "timestamp": "2026-10-21T00:06:45.395729+00:00",
+    "action": "stage crawler unavailable status",
+    "target": "staged_updates/news_bulletin.html",
+    "backup": "backups/20261021T000645383976Z_d065fdc1_staged_updates__news_bulletin.html"
+  },
+  {
+    "timestamp": "2026-10-21T00:06:45.423509+00:00",
+    "action": "append news crawler receipt",
+    "target": "staged_updates/crawler_receipt.txt",
+    "backup": "backups/20261021T000645407747Z_e4eebb59_staged_updates__crawler_receipt.txt"
+  },
+  {
+    "timestamp": "2026-10-21T00:21:41.028400+00:00",
+    "action": "stage crawler unavailable status",
+    "target": "staged_updates/news_bulletin.html",
+    "backup": "backups/20261021T002141026398Z_4fa2344c_staged_updates__news_bulletin.html"
+  },
+  {
+    "timestamp": "2026-10-21T00:21:41.060195+00:00",
+    "action": "append news crawler receipt",
+    "target": "staged_updates/crawler_receipt.txt",
+    "backup": "backups/20261021T002141042427Z_1b264a77_staged_updates__crawler_receipt.txt"
   }
 ]
