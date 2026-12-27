@@ -394,6 +394,12 @@ def home():
     return send_from_directory(ROOT, "command-center.html")
 
 
+@app.get("/AxENTREX")
+@app.get("/AxENTREX/")
+def axentrex():
+    return send_from_directory(ROOT, "AxENTREX/index.html")
+
+
 @app.get("/<path:filename>")
 def public_file(filename: str):
     path = PurePosixPath(filename)

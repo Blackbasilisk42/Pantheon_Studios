@@ -138,6 +138,14 @@ class HubServerTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         response.close()
 
+    def test_axentrex_page_is_available_at_direct_address(self):
+        for path in ("/AxENTREX", "/AxENTREX/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"<h1>AxENTREX</h1>", response.data)
+                response.close()
+
     def test_assistant_assets_are_loaded_on_site_pages(self):
         for page in (
             "command-center.html",
