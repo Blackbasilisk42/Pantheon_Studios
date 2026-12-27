@@ -39,12 +39,126 @@
             color: #a7bdd0;
             line-height: 1.6;
         }
+
+        form {
+            display: grid;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        [hidden] {
+            display: none;
+        }
+
+        label {
+            color: #a7bdd0;
+        }
+
+        input, textarea, button {
+            font: inherit;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            color: #e9f6fc;
+            background: #060913;
+        }
+
+        textarea {
+            min-height: 280px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        button {
+            justify-self: start;
+            padding: 10px 20px;
+            border: 1px solid #00e5ff;
+            color: #060913;
+            background: #00e5ff;
+            cursor: pointer;
+        }
+
+        input:focus-visible, textarea:focus-visible, button:focus-visible {
+            outline: 2px solid #ffb700;
+            outline-offset: 3px;
+        }
+
+        .status {
+            min-height: 1.6em;
+        }
     </style>
 </head>
 <body>
     <main>
         <h1>AxENTREX</h1>
-        <p>Space ready for what's next.</p>
+        <form id="unlock-form">
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="current-password" required>
+            <button type="submit">Unlock</button>
+            <p id="unlock-status" class="status" role="status"></p>
+        </form>
+        <form id="editor-form" hidden>
+            <label for="content">Your text</label>
+            <textarea id="content"></textarea>
+            <button type="submit">Save</button>
+            <p id="save-status" class="status" role="status"></p>
+        </form>
     </main>
+    <script>
+        const unlockForm = document.getElementById('unlock-form');
+        const passwordInput = document.getElementById('password');
+        const unlockStatus = document.getElementById('unlock-status');
+        const editorForm = document.getElementById('editor-form');
+        const contentInput = document.getElementById('content');
+        const saveStatus = document.getElementById('save-status');
+        const storageKey = 'axentrex-content';
+        const passwordDigest = 'eda9afc29cf0500777b223bf06ca0a553739c470da2da08538c1e573c14a1cf9';
+
+        unlockForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            unlockStatus.textContent = '';
+
+            try {
+                const bytes = new TextEncoder().encode(passwordInput.value);
+                const digest = await crypto.subtle.digest('SHA-256', bytes);
+                const hex = Array.from(new Uint8Array(digest), byte =>
+                    byte.toString(16).padStart(2, '0')
+                ).join('');
+                passwordInput.value = '';
+
+                if (hex !== passwordDigest) {
+                    unlockStatus.textContent = 'Incorrect password.';
+                    passwordInput.focus();
+                    return;
+                }
+
+                contentInput.value = localStorage.getItem(storageKey) ?? '';
+                unlockForm.hidden = true;
+                editorForm.hidden = false;
+                contentInput.focus();
+            } catch (error) {
+                console.error('Unable to unlock AxENTREX.', error);
+                unlockStatus.textContent = 'Unable to open the page. Check browser storage and try again.';
+            }
+        });
+
+        editorForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            try {
+                localStorage.setItem(storageKey, contentInput.value);
+                saveStatus.textContent = 'Saved in this browser.';
+            } catch (error) {
+                console.error('Unable to save AxENTREX text.', error);
+                saveStatus.textContent = 'Unable to save. Check browser storage and try again.';
+            }
+        });
+
+        contentInput.addEventListener('input', () => {
+            saveStatus.textContent = '';
+        });
+    </script>
 </body>
 </html>
