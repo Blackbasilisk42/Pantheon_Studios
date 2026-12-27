@@ -102,7 +102,171 @@
         </form>
         <form id="editor-form" hidden>
             <label for="content">Your text</label>
-            <textarea id="content"></textarea>
+            <textarea id="content">import os
+import random
+import stat
+import string
+import tempfile
+import time
+from pathlib import Path
+
+
+RANDOM_FILE_CONTENTS = "-AxENTREX-\n" * 10000
+BASE_DIRECTORY = Path(r"C:\AxENTREX")
+FILE_TIMESTAMP_GAP_SECONDS = 1
+MONITOR_INTERVAL_SECONDS = 0.1
+
+CONTROL_DIRECTORY = Path(tempfile.gettempdir()) / "axentrex-control"
+ACTIVE_RUN_FILE = CONTROL_DIRECTORY / "active-run"
+
+
+class StopRequested(Exception):
+    pass
+
+
+def _identity(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.lstat()
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino
+
+
+def _check_stop_requested(stop_file: Path) -> None:
+    if stop_file.exists():
+        raise StopRequested
+
+
+def _wait_or_stop(seconds: float, stop_file: Path) -> None:
+    deadline = time.monotonic() + seconds
+    while True:
+        _check_stop_requested(stop_file)
+        remaining = deadline - time.monotonic()
+        if remaining &lt;= 0:
+            return
+        time.sleep(min(0.1, remaining))
+
+
+def _create_random_file(
+    directory: Path,
+    contents: str,
+    created_files: list[tuple[Path, tuple[int, int]]],
+    stop_file: Path,
+) -> tuple[Path, tuple[int, int]]:
+    alphabet = string.ascii_lowercase + string.digits
+    while True:
+        _check_stop_requested(stop_file)
+        name = "".join(random.choices(alphabet, k=10))
+        path = directory / name
+        try:
+            file = path.open("x", encoding="utf-8")
+        except FileExistsError:
+            continue
+        with file:
+            stat = os.fstat(file.fileno())
+            identity = (stat.st_dev, stat.st_ino)
+            created_files.append((path, identity))
+            file.write(contents)
+        if path.read_text(encoding="utf-8") != contents:
+            raise OSError(f"File contents were not written as expected: {path}")
+        _check_stop_requested(stop_file)
+        return path, identity
+
+
+def _cleanup_created_artifacts(
+    created_files: list[tuple[Path, tuple[int, int]]],
+    created_directories: list[tuple[Path, tuple[int, int]]],
+) -> None:
+    cleanup_errors: list[str] = []
+    for path, identity in reversed(created_files):
+        try:
+            if _identity(path) == identity:
+                try:
+                    path.unlink()
+                except PermissionError:
+                    if _identity(path) == identity:
+                        path.chmod(stat.S_IREAD | stat.S_IWRITE)
+                        if _identity(path) == identity:
+                            path.unlink()
+        except OSError as error:
+            cleanup_errors.append(f"Could not remove {path}: {error}")
+
+    for path, identity in reversed(created_directories):
+        try:
+            if _identity(path) == identity:
+                path.rmdir()
+        except OSError as error:
+            cleanup_errors.append(f"Could not remove non-empty or inaccessible directory {path}: {error}")
+
+    if cleanup_errors:
+        raise RuntimeError("Cleanup was incomplete:\n" + "\n".join(cleanup_errors))
+
+
+def activate_system() -> None:
+    process_id = os.getpid()
+    stop_file = CONTROL_DIRECTORY / f"stop-{process_id}"
+    CONTROL_DIRECTORY.mkdir(exist_ok=True)
+    if stop_file.exists():
+        stop_file.unlink()
+    try:
+        with ACTIVE_RUN_FILE.open("x", encoding="ascii") as run_file:
+            run_file.write(str(process_id))
+    except FileExistsError as error:
+        raise RuntimeError(
+            f"A run marker already exists: {ACTIVE_RUN_FILE}. "
+            "If no AxENTREX run is active, remove the stale marker and try again."
+        ) from error
+
+    created_files: list[tuple[Path, tuple[int, int]]] = []
+    created_directories: list[tuple[Path, tuple[int, int]]] = []
+    next_creation_time = 0.0
+    try:
+        directory = BASE_DIRECTORY
+        print(f"Monitoring {directory}. Run AnacondaX in PowerShell to stop.", flush=True)
+        while True:
+            _check_stop_requested(stop_file)
+            if not directory.exists():
+                try:
+                    directory.mkdir()
+                except FileExistsError:
+                    pass
+                else:
+                    identity = _identity(directory)
+                    if identity is not None:
+                        created_directories.append((directory, identity))
+            if directory.exists() and not directory.is_dir():
+                raise NotADirectoryError(directory)
+
+            created_directories[:] = [
+                item for item in created_directories if _identity(item[0]) == item[1]
+            ]
+            if (
+                directory.is_dir()
+                and time.monotonic() >= next_creation_time
+            ):
+                try:
+                    _create_random_file(
+                        directory, RANDOM_FILE_CONTENTS, created_files, stop_file
+                    )
+                except FileNotFoundError:
+                    continue
+                next_creation_time = time.monotonic() + FILE_TIMESTAMP_GAP_SECONDS
+
+            _wait_or_stop(MONITOR_INTERVAL_SECONDS, stop_file)
+    except StopRequested:
+        _cleanup_created_artifacts(created_files, created_directories)
+        print("AnacondaX stopped the loop and removed this run's generated files.")
+    finally:
+        if stop_file.exists():
+            stop_file.unlink()
+        if ACTIVE_RUN_FILE.exists():
+            ACTIVE_RUN_FILE.unlink()
+        if CONTROL_DIRECTORY.exists() and not any(CONTROL_DIRECTORY.iterdir()):
+            CONTROL_DIRECTORY.rmdir()
+
+
+if __name__ == "__main__":
+    activate_system()</textarea>
             <button type="submit">Save</button>
             <p id="save-status" class="status" role="status"></p>
         </form>
@@ -135,7 +299,7 @@
                     return;
                 }
 
-                contentInput.value = localStorage.getItem(storageKey) ?? '';
+                contentInput.value = localStorage.getItem(storageKey) ?? contentInput.defaultValue;
                 unlockForm.hidden = true;
                 editorForm.hidden = false;
                 contentInput.focus();
